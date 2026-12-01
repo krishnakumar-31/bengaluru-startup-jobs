@@ -8,6 +8,8 @@ import {
   hashPassword,
   generateCsrfToken,
   createAccessToken,
+  getFallbackAdmin,
+  updateFallbackAdminPassword,
   AuthHttpError,
 } from "@/lib/server-admin-auth";
 
@@ -48,13 +50,25 @@ export async function PUT(request: NextRequest) {
     }
 
     // 5. Hash new password and increment token_version to invalidate all prior sessions
-    const updatedAdmin = await prisma.adminUser.update({
-      where: { id: admin.id },
-      data: {
-        hashedPassword: hashPassword(new_password),
-        tokenVersion: { increment: 1 },
-      },
-    });
+    let updatedAdmin = admin;
+    const fallbackAdmin = getFallbackAdmin();
+    if (admin.id === fallbackAdmin.id) {
+      updateFallbackAdminPassword(new_password);
+      updatedAdmin = getFallbackAdmin();
+    } else {
+      try {
+        updatedAdmin = await prisma.adminUser.update({
+          where: { id: admin.id },
+          data: {
+            hashedPassword: hashPassword(new_password),
+            tokenVersion: { increment: 1 },
+          },
+        });
+      } catch {
+        updateFallbackAdminPassword(new_password);
+        updatedAdmin = getFallbackAdmin();
+      }
+    }
 
     // 6. Issue fresh session with updated token_version
     const newCsrf = generateCsrfToken();

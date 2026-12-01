@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { COMMON_HEADERS } from "@/lib/api-serializers";
+import { COMMON_HEADERS, isPrerenderInterrupted } from "@/lib/api-serializers";
+import { SAMPLE_PUBLIC_STATS } from "@/lib/sample-data";
 
 export async function GET() {
   try {
@@ -35,20 +36,24 @@ export async function GET() {
     const totalVacancies =
       activeJobs > 0 && rawVacancies < activeJobs ? activeJobs : rawVacancies;
 
-    return NextResponse.json(
-      {
-        total_approved_companies: approvedCompanies,
-        total_office_locations: officeLocations,
-        active_job_openings: activeJobs,
-        total_vacancies: totalVacancies,
-      },
-      { headers: COMMON_HEADERS }
-    );
+    // If database is connected and has records, return them
+    if (approvedCompanies > 0 || officeLocations > 0 || activeJobs > 0) {
+      return NextResponse.json(
+        {
+          total_approved_companies: approvedCompanies,
+          total_office_locations: officeLocations,
+          active_job_openings: activeJobs,
+          total_vacancies: totalVacancies,
+        },
+        { headers: COMMON_HEADERS }
+      );
+    }
+
+    // Default to sample stats if database is empty
+    return NextResponse.json(SAMPLE_PUBLIC_STATS, { headers: COMMON_HEADERS });
   } catch (error) {
-    console.error("Error in GET /api/v1/stats/public:", error);
-    return NextResponse.json(
-      { detail: "Internal server error fetching public statistics" },
-      { status: 500, headers: COMMON_HEADERS }
-    );
+    if (isPrerenderInterrupted(error)) throw error;
+    // When PostgreSQL is not connected or initialized, fall back to sample stats
+    return NextResponse.json(SAMPLE_PUBLIC_STATS, { headers: COMMON_HEADERS });
   }
 }

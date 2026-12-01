@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
   Building2,
@@ -17,11 +16,10 @@ import {
   Sparkles,
   Search,
   MapPin,
-  X,
-  FileText,
   Check,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Building,
   Globe,
   Link2,
@@ -42,9 +40,6 @@ import {
   PaginatedCandidatesResponse,
   CandidateVerificationStatus,
 } from "@/types/api";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 
 const BENGALURU_LOCALITIES = [
   "All Localities",
@@ -66,12 +61,10 @@ const BENGALURU_LOCALITIES = [
 ];
 
 export default function AdminVerificationPage() {
-  const router = useRouter();
   const [activeTab, setActiveTab] = useState<
     "mca_candidates" | "companies" | "unverified_jobs" | "expired_jobs"
   >("mca_candidates");
 
-  // Legacy Hub Data State
   const [hubData, setHubData] = useState<AdminVerificationResponse | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<number | null>(null);
@@ -86,8 +79,9 @@ export default function AdminVerificationPage() {
   const [filterLocality, setFilterLocality] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [excludeRejected, setExcludeRejected] = useState<boolean>(true);
+  const [expandedCins, setExpandedCins] = useState<Record<string, boolean>>({});
 
-  // Review Drawer / Modal State
+  // Contextual Evidence Review Panel State
   const [selectedCandidate, setSelectedCandidate] = useState<CandidateCompanyItem | null>(null);
   const [reviewStatus, setReviewStatus] = useState<CandidateVerificationStatus>("Needs Review");
   const [reviewWebsite, setReviewWebsite] = useState<string>("");
@@ -100,34 +94,63 @@ export default function AdminVerificationPage() {
   const [reviewSuccessMsg, setReviewSuccessMsg] = useState<string | null>(null);
   const [reviewErrorMsg, setReviewErrorMsg] = useState<string | null>(null);
 
-  // Promotion state
   const [promotingCin, setPromotingCin] = useState<string | null>(null);
   const [promoteMessage, setPromoteMessage] = useState<string | null>(null);
 
-  // Fetch Candidates Data
-  const fetchCandidates = useCallback(async (pageToFetch = candidatePage) => {
-    try {
-      setCandidatesLoading(true);
-      setActionError(null);
-      const res = await adminGetCandidates({
-        page: pageToFetch,
-        limit: candidateLimit,
-        status: filterStatus !== "all" ? filterStatus : undefined,
-        classification: filterClassification !== "all" ? filterClassification : undefined,
-        locality: filterLocality !== "All Localities" && filterLocality.trim() ? filterLocality : undefined,
-        search: searchQuery.trim() || undefined,
-        exclude_rejected: filterStatus === "all" ? excludeRejected : false,
-      });
-      setCandidateData(res);
-      setCandidatePage(res.page);
-    } catch (err: unknown) {
-      setActionError(err instanceof Error ? err.message : "Failed to load candidate companies");
-    } finally {
-      setCandidatesLoading(false);
-    }
-  }, [candidatePage, candidateLimit, filterStatus, filterClassification, filterLocality, searchQuery, excludeRejected]);
+  const syncReviewPanel = (candidate: CandidateCompanyItem) => {
+    setSelectedCandidate(candidate);
+    setReviewStatus(candidate.verification_status);
+    setReviewWebsite(candidate.official_website || "");
+    setReviewEvidenceUrl(candidate.evidence_url || "");
+    setReviewOperatingAddress(candidate.actual_operating_office_address || "");
+    setReviewOperatingLocality(candidate.operating_locality || candidate.locality || "");
+    setReviewOperatingPincode(candidate.operating_pincode || candidate.postal_code || "");
+    setReviewNotes(candidate.reviewer_notes || "");
+    setReviewSuccessMsg(null);
+    setReviewErrorMsg(null);
+  };
 
-  // Fetch Legacy Hub Data
+  const fetchCandidates = useCallback(
+    async (pageToFetch = candidatePage) => {
+      try {
+        setCandidatesLoading(true);
+        setActionError(null);
+        const res = await adminGetCandidates({
+          page: pageToFetch,
+          limit: candidateLimit,
+          status: filterStatus !== "all" ? filterStatus : undefined,
+          classification: filterClassification !== "all" ? filterClassification : undefined,
+          locality: filterLocality !== "All Localities" && filterLocality.trim() ? filterLocality : undefined,
+          search: searchQuery.trim() || undefined,
+          exclude_rejected: filterStatus === "all" ? excludeRejected : false,
+        });
+        setCandidateData(res);
+        setCandidatePage(res.page);
+        if (res.items.length > 0) {
+          setSelectedCandidate((prev) => {
+            const match = prev ? res.items.find((c) => c.cin === prev.cin) : null;
+            const target = match || res.items[0];
+            setReviewStatus(target.verification_status);
+            setReviewWebsite(target.official_website || "");
+            setReviewEvidenceUrl(target.evidence_url || "");
+            setReviewOperatingAddress(target.actual_operating_office_address || "");
+            setReviewOperatingLocality(target.operating_locality || target.locality || "");
+            setReviewOperatingPincode(target.operating_pincode || target.postal_code || "");
+            setReviewNotes(target.reviewer_notes || "");
+            return target;
+          });
+        } else {
+          setSelectedCandidate(null);
+        }
+      } catch (err: unknown) {
+        setActionError(err instanceof Error ? err.message : "Failed to load candidate companies");
+      } finally {
+        setCandidatesLoading(false);
+      }
+    },
+    [candidatePage, candidateLimit, filterStatus, filterClassification, filterLocality, searchQuery, excludeRejected]
+  );
+
   const fetchHubData = useCallback(async () => {
     try {
       setActionError(null);
@@ -166,27 +189,6 @@ export default function AdminVerificationPage() {
     fetchCandidates(1);
   };
 
-  // Open Candidate Review Modal
-  const openReviewModal = (candidate: CandidateCompanyItem) => {
-    setSelectedCandidate(candidate);
-    setReviewStatus(candidate.verification_status);
-    setReviewWebsite(candidate.official_website || "");
-    setReviewEvidenceUrl(candidate.evidence_url || "");
-    setReviewOperatingAddress(candidate.actual_operating_office_address || "");
-    setReviewOperatingLocality(candidate.operating_locality || candidate.locality || "");
-    setReviewOperatingPincode(candidate.operating_pincode || candidate.postal_code || "");
-    setReviewNotes(candidate.reviewer_notes || "");
-    setReviewSuccessMsg(null);
-    setReviewErrorMsg(null);
-  };
-
-  const closeReviewModal = () => {
-    setSelectedCandidate(null);
-    setReviewSuccessMsg(null);
-    setReviewErrorMsg(null);
-  };
-
-  // Save Candidate Verification
   const handleSaveVerification = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCandidate) return;
@@ -207,11 +209,7 @@ export default function AdminVerificationPage() {
       });
 
       setSelectedCandidate(updated);
-      setReviewSuccessMsg(
-        `Verification updated to '${reviewStatus}' with evidence saved.`
-      );
-
-      // Refresh candidate list in background
+      setReviewSuccessMsg(`Verification decision updated to '${reviewStatus}'.`);
       fetchCandidates(candidatePage);
     } catch (err: unknown) {
       setReviewErrorMsg(err instanceof Error ? err.message : "Failed to update candidate verification");
@@ -251,962 +249,831 @@ export default function AdminVerificationPage() {
   const unverifiedJobs = hubData?.unverified_jobs || [];
   const expiredJobs = hubData?.expired_jobs || [];
 
+  const totalPool = summary?.total_candidates || 1;
+  const verifiedPct = summary ? Math.round((summary.verified_count / totalPool) * 100) : 0;
+  const reviewPct = summary ? Math.round((summary.needs_review_count / totalPool) * 100) : 0;
+  const rejectedPct = summary ? Math.round((summary.rejected_count / totalPool) * 100) : 0;
+
   return (
-    <div className="space-y-6 max-w-7xl">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-6 pb-16">
+      {/* 1. Editorial Auditor Header */}
+      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#e2e8f0] pb-6">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-              <ShieldCheck className="h-6 w-6 text-indigo-400" />
-              Company &amp; Listing Verification Hub
-            </h2>
-            <Badge variant="indigo" size="sm">
-              Auditor View
-            </Badge>
+          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-widest text-[#5a6a85] mb-1.5">
+            <span className="text-[#2832b1] font-bold">06 // AUDITOR WORKSPACE</span>
+            <span className="text-slate-300">·</span>
+            <span>MCA &amp; PRODUCTION GOVERNANCE</span>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Manual verification workflow for MCA candidate companies, official evidence tracking, and data quality assurance.
+          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-[#0b132b]">
+            Verification &amp; Quality Ledger
+          </h1>
+          <p className="text-xs sm:text-sm text-[#5a6a85] mt-1 max-w-2xl leading-relaxed">
+            Compare RoC registered addresses against verified Bengaluru operating premises, attach primary evidence, and promote vetted startups.
           </p>
         </div>
-        <Button
+
+        <button
+          type="button"
           onClick={() => {
             fetchCandidates(candidatePage);
             fetchHubData();
           }}
-          variant="secondary"
-          size="sm"
-          icon={<RefreshCw className="h-3.5 w-3.5" />}
-          className="self-start sm:self-auto"
+          className="px-4 py-2 border border-[#e2e8f0] bg-white hover:border-[#2832b1] text-[#0b132b] text-xs font-mono font-bold inline-flex items-center gap-2 transition-colors cursor-pointer self-start lg:self-auto"
         >
-          Refresh All Queues
-        </Button>
-      </div>
+          <RefreshCw className="w-3.5 h-3.5 text-[#2832b1]" />
+          <span>SYNC ALL QUEUES</span>
+        </button>
+      </section>
 
       {actionError && (
-        <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-300 flex items-start gap-2.5">
-          <AlertCircle className="h-4 w-4 text-rose-400 mt-0.5 shrink-0" />
-          <span>{actionError}</span>
+        <div className="p-3.5 border border-rose-200 bg-rose-50 text-xs text-rose-700 flex items-start gap-2.5">
+          <AlertCircle className="h-4 w-4 text-rose-500 mt-0.5 shrink-0" />
+          <span className="font-medium">{actionError}</span>
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-2">
-        <button
-          onClick={() => setActiveTab("mca_candidates")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-            activeTab === "mca_candidates"
-              ? "bg-indigo-500/10 text-indigo-400 border border-indigo-500/30 shadow-sm"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
-          }`}
-        >
-          <Building className="h-4 w-4" />
-          <span>MCA Candidate Companies</span>
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-500/20 text-indigo-300 ml-1 font-mono font-bold">
-            {summary?.total_candidates ?? 500}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("companies")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-            activeTab === "companies"
-              ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 shadow-sm"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
-          }`}
-        >
-          <Building2 className="h-4 w-4" />
-          <span>Production Companies</span>
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 ml-1">
-            {unverifiedCompanies.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("unverified_jobs")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-            activeTab === "unverified_jobs"
-              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30 shadow-sm"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
-          }`}
-        >
-          <Briefcase className="h-4 w-4" />
-          <span>Unverified Jobs</span>
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 ml-1">
-            {unverifiedJobs.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("expired_jobs")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-            activeTab === "expired_jobs"
-              ? "bg-rose-500/10 text-rose-400 border border-rose-500/30 shadow-sm"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
-          }`}
-        >
-          <Clock className="h-4 w-4" />
-          <span>Expired Jobs</span>
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 ml-1">
-            {expiredJobs.length}
-          </span>
-        </button>
-      </div>
+      {/* 2. Architectural Queue Selector */}
+      <nav className="flex flex-wrap border border-[#e2e8f0] bg-white divide-y sm:divide-y-0 sm:divide-x divide-[#e2e8f0]">
+        {[
+          {
+            key: "mca_candidates" as const,
+            label: "MCA Candidate Companies",
+            count: summary?.total_candidates ?? 500,
+            icon: Building,
+          },
+          {
+            key: "companies" as const,
+            label: "Production Companies",
+            count: unverifiedCompanies.length,
+            icon: Building2,
+          },
+          {
+            key: "unverified_jobs" as const,
+            label: "Unverified Jobs",
+            count: unverifiedJobs.length,
+            icon: Briefcase,
+          },
+          {
+            key: "expired_jobs" as const,
+            label: "Expired Jobs",
+            count: expiredJobs.length,
+            icon: Clock,
+          },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`flex-1 min-w-[180px] px-4 py-3 flex items-center justify-between gap-3 text-xs transition-colors cursor-pointer relative ${
+                active
+                  ? "bg-[#eef1ff]/60 text-[#2832b1] font-bold"
+                  : "text-[#5a6a85] hover:bg-[#f8f9fd] hover:text-[#0b132b] font-medium"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Icon className="w-4 h-4" />
+                <span>{tab.label}</span>
+              </div>
+              <span
+                className={`font-mono text-xs font-black px-2 py-0.5 ${
+                  active ? "bg-[#2832b1] text-white" : "bg-[#f8f9fd] border border-[#e2e8f0] text-[#0b132b]"
+                }`}
+              >
+                {tab.count}
+              </span>
+              {active && <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#2832b1]" />}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* ============================================================================== */}
-      {/* TAB 1: MCA Candidate Verification Workflow */}
+      {/* TAB 1: MCA Candidate Verification Split Auditor Workspace */}
       {/* ============================================================================== */}
       {activeTab === "mca_candidates" && (
-        <div className="space-y-6">
-          {/* Candidate Verification Summary Cards */}
+        <div className="space-y-5">
+          {/* Interactive Pipeline Telemetry Strip (Replaces 6 KPI Cards) */}
           {summary && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 shadow-md">
-                <span className="text-[11px] font-medium text-slate-400 block">Total Pool</span>
-                <span className="text-xl font-bold text-white block mt-0.5 font-mono">
-                  {summary.total_candidates}
-                </span>
-                <span className="text-[10px] text-slate-500">MCA Candidates</span>
+            <section className="bg-white border border-[#e2e8f0]">
+              {/* Proportional Bar */}
+              <div className="h-1.5 w-full bg-slate-100 flex overflow-hidden">
+                <div className="bg-emerald-600 h-full transition-all duration-500" style={{ width: `${verifiedPct}%` }} />
+                <div className="bg-[#e17942] h-full transition-all duration-500" style={{ width: `${reviewPct}%` }} />
+                <div className="bg-rose-500 h-full transition-all duration-500" style={{ width: `${rejectedPct}%` }} />
               </div>
 
-              <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3.5 shadow-md">
-                <span className="text-[11px] font-medium text-amber-300 block">Needs Review</span>
-                <span className="text-xl font-bold text-amber-400 block mt-0.5 font-mono">
-                  {summary.needs_review_count}
-                </span>
-                <span className="text-[10px] text-amber-300/80">Pending Action</span>
-              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-[#e8ecf4]">
+                <button
+                  type="button"
+                  onClick={() => setFilterStatus("all")}
+                  className={`p-3.5 text-left transition-colors cursor-pointer ${
+                    filterStatus === "all" ? "bg-[#f8f9fd]" : "hover:bg-[#f8f9fd]/60"
+                  }`}
+                >
+                  <span className="font-mono text-[10px] uppercase text-[#5a6a85] block">Total Pool</span>
+                  <span className="text-2xl font-black text-[#0b132b] font-mono tabular-nums">
+                    {summary.total_candidates}
+                  </span>
+                </button>
 
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-3.5 shadow-md">
-                <span className="text-[11px] font-medium text-emerald-300 block">Verified</span>
-                <span className="text-xl font-bold text-emerald-400 block mt-0.5 font-mono">
-                  {summary.verified_count}
-                </span>
-                <span className="text-[10px] text-emerald-300/80">Evidence Approved</span>
-              </div>
+                <button
+                  type="button"
+                  onClick={() => setFilterStatus(filterStatus === "Needs Review" ? "all" : "Needs Review")}
+                  className={`p-3.5 text-left transition-colors cursor-pointer ${
+                    filterStatus === "Needs Review" ? "bg-[#fff3ec]" : "hover:bg-[#f8f9fd]/60"
+                  }`}
+                >
+                  <span className="font-mono text-[10px] uppercase text-[#c45e28] block font-bold">Needs Review</span>
+                  <span className="text-2xl font-black text-[#e17942] font-mono tabular-nums">
+                    {summary.needs_review_count}
+                  </span>
+                </button>
 
-              <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 p-3.5 shadow-md">
-                <span className="text-[11px] font-medium text-rose-300 block">Rejected</span>
-                <span className="text-xl font-bold text-rose-400 block mt-0.5 font-mono">
-                  {summary.rejected_count}
-                </span>
-                <span className="text-[10px] text-rose-300/80">Declined Entities</span>
-              </div>
+                <button
+                  type="button"
+                  onClick={() => setFilterStatus(filterStatus === "Verified" ? "all" : "Verified")}
+                  className={`p-3.5 text-left transition-colors cursor-pointer ${
+                    filterStatus === "Verified" ? "bg-emerald-50" : "hover:bg-[#f8f9fd]/60"
+                  }`}
+                >
+                  <span className="font-mono text-[10px] uppercase text-emerald-700 block font-bold">Verified</span>
+                  <span className="text-2xl font-black text-emerald-700 font-mono tabular-nums">
+                    {summary.verified_count}
+                  </span>
+                </button>
 
-              <div className="rounded-2xl border border-indigo-500/20 bg-indigo-500/10 p-3.5 shadow-md">
-                <span className="text-[11px] font-medium text-indigo-300 block">Startups</span>
-                <span className="text-xl font-bold text-indigo-400 block mt-0.5 font-mono">
-                  {summary.startup_count}
-                </span>
-                <span className="text-[10px] text-indigo-300/80">Tech Classified</span>
-              </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExcludeRejected(false);
+                    setFilterStatus(filterStatus === "Rejected" ? "all" : "Rejected");
+                  }}
+                  className={`p-3.5 text-left transition-colors cursor-pointer ${
+                    filterStatus === "Rejected" ? "bg-rose-50" : "hover:bg-[#f8f9fd]/60"
+                  }`}
+                >
+                  <span className="font-mono text-[10px] uppercase text-rose-700 block font-bold">Rejected</span>
+                  <span className="text-2xl font-black text-rose-600 font-mono tabular-nums">
+                    {summary.rejected_count}
+                  </span>
+                </button>
 
-              <div className="rounded-2xl border border-slate-700 bg-slate-900/80 p-3.5 shadow-md">
-                <span className="text-[11px] font-medium text-slate-300 block">Office Confirmed</span>
-                <span className="text-xl font-bold text-teal-400 block mt-0.5 font-mono">
-                  {summary.operating_office_confirmed_count}
-                </span>
-                <span className="text-[10px] text-slate-400">Premises Verified</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFilterClassification(filterClassification === "startup" ? "all" : "startup")
+                  }
+                  className={`p-3.5 text-left transition-colors cursor-pointer ${
+                    filterClassification === "startup" ? "bg-[#eef1ff]" : "hover:bg-[#f8f9fd]/60"
+                  }`}
+                >
+                  <span className="font-mono text-[10px] uppercase text-[#2832b1] block font-bold">Startups</span>
+                  <span className="text-2xl font-black text-[#2832b1] font-mono tabular-nums">
+                    {summary.startup_count}
+                  </span>
+                </button>
+
+                <div className="p-3.5 text-left">
+                  <span className="font-mono text-[10px] uppercase text-[#5a6a85] block font-bold">Office Confirmed</span>
+                  <span className="text-2xl font-black text-[#0b132b] font-mono tabular-nums">
+                    {summary.operating_office_confirmed_count}
+                  </span>
+                </div>
               </div>
-            </div>
+            </section>
           )}
 
-          {/* Filter Bar */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 shadow-xl space-y-3 backdrop-blur-md">
-            <form onSubmit={handleSearchSubmit} className="flex flex-col md:flex-row gap-3">
-              {/* Search */}
+          {/* Filter Strip */}
+          <section className="bg-white border border-[#e2e8f0] p-4 space-y-3">
+            <form onSubmit={handleSearchSubmit} className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Search className="w-4 h-4 text-[#2832b1] absolute left-0 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Search by company name, legal name, CIN, or address..."
+                  placeholder="Search candidate name, legal name, CIN, or registered address..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950/60 border border-slate-700/80 pl-9 pr-4 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition"
+                  className="w-full bg-transparent border-b border-[#e2e8f0] focus:border-[#2832b1] pl-7 pr-4 py-2 text-xs text-[#0b132b] placeholder-slate-400 focus:outline-none"
                 />
               </div>
 
-              {/* Status Filter */}
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className="rounded-xl bg-slate-950/60 border border-slate-700/80 px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 transition"
-              >
-                <option value="all">All Verification Statuses</option>
-                <option value="Needs Review">Needs Review (Default)</option>
-                <option value="Verified">Verified Only</option>
-                <option value="Rejected">Rejected Only</option>
-              </select>
+              <div className="flex items-center gap-2 flex-wrap">
+                <select
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                  className="border border-[#e2e8f0] bg-[#f8f9fd] px-3 py-1.5 text-xs font-medium text-[#0b132b] focus:border-[#2832b1] focus:outline-none"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="Needs Review">Needs Review</option>
+                  <option value="Verified">Verified Only</option>
+                  <option value="Rejected">Rejected Only</option>
+                </select>
 
-              {/* Classification Filter */}
-              <select
-                value={filterClassification}
-                onChange={(e) => setFilterClassification(e.target.value)}
-                className="rounded-xl bg-slate-950/60 border border-slate-700/80 px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 transition"
-              >
-                <option value="all">All Entity Classifications</option>
-                <option value="startup">Tech Startups (185)</option>
-                <option value="established_company">Established Companies (85)</option>
-                <option value="uncertain_for_review">Uncertain for Review (230)</option>
-              </select>
+                <select
+                  value={filterClassification}
+                  onChange={(e) => setFilterClassification(e.target.value)}
+                  className="border border-[#e2e8f0] bg-[#f8f9fd] px-3 py-1.5 text-xs font-medium text-[#0b132b] focus:border-[#2832b1] focus:outline-none"
+                >
+                  <option value="all">All Classifications</option>
+                  <option value="startup">Tech Startups</option>
+                  <option value="established_company">Established Companies</option>
+                  <option value="uncertain_for_review">Uncertain for Review</option>
+                </select>
 
-              {/* Locality Filter */}
-              <select
-                value={filterLocality}
-                onChange={(e) => setFilterLocality(e.target.value)}
-                className="rounded-xl bg-slate-950/60 border border-slate-700/80 px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 transition"
-              >
-                {BENGALURU_LOCALITIES.map((loc) => (
-                  <option key={loc} value={loc}>
-                    {loc}
-                  </option>
-                ))}
-              </select>
+                <select
+                  value={filterLocality}
+                  onChange={(e) => setFilterLocality(e.target.value)}
+                  className="border border-[#e2e8f0] bg-[#f8f9fd] px-3 py-1.5 text-xs font-medium text-[#0b132b] focus:border-[#2832b1] focus:outline-none"
+                >
+                  {BENGALURU_LOCALITIES.map((loc) => (
+                    <option key={loc} value={loc}>
+                      {loc}
+                    </option>
+                  ))}
+                </select>
 
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                className="justify-center"
-              >
-                Filter
-              </Button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 bg-[#2832b1] hover:bg-[#1b2282] text-white text-xs font-bold cursor-pointer"
+                >
+                  Apply
+                </button>
+              </div>
             </form>
 
-            {/* Archive / Exclude Rejected Toggle */}
-            <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs">
-              <label className="flex items-center gap-2 cursor-pointer text-slate-300 hover:text-white select-none">
+            <div className="flex items-center justify-between pt-2 border-t border-[#e8ecf4] text-xs flex-wrap gap-2">
+              <label className="flex items-center gap-2 cursor-pointer text-[#5a6a85] hover:text-[#0b132b] select-none">
                 <input
                   type="checkbox"
                   checked={excludeRejected}
                   onChange={(e) => setExcludeRejected(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-indigo-500"
+                  className="h-3.5 w-3.5 border-slate-300 text-[#2832b1] focus:ring-[#2832b1]"
                 />
-                <span>Exclude Rejected / Ineligible Candidates from Active Queue</span>
+                <span className="font-medium">Exclude Rejected / Ineligible Candidates from Active Queue</span>
               </label>
 
               {promoteMessage && (
-                <span className="text-emerald-400 font-medium inline-flex items-center gap-1">
+                <span className="text-emerald-700 font-bold inline-flex items-center gap-1">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>{promoteMessage}</span>
                 </span>
               )}
             </div>
-          </div>
+          </section>
 
-          {/* Candidate Company Table */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 overflow-hidden shadow-xl">
-            {candidatesLoading ? (
-              <div className="py-20 flex flex-col items-center justify-center space-y-3">
-                <Loader2 className="h-7 w-7 text-indigo-400 animate-spin" />
-                <span className="text-xs text-slate-400">Loading MCA company candidates...</span>
-              </div>
-            ) : !candidateData || candidateData.items.length === 0 ? (
-              <div className="py-12 px-4">
-                {summary && summary.total_candidates === 0 ? (
-                  <EmptyState
-                    variant="dark"
-                    icon={<ShieldCheck className="h-7 w-7 text-indigo-400" />}
-                    title="Candidate Verification Queue is Clear"
-                    description="All 500 MCA candidate datasets have been safely archived to data/archive. No unverified candidates are currently pending manual review. You can import new company datasets anytime via the Unified Importer."
-                    actionLabel="Go to Unified CSV Importer"
-                    onAction={() => router.push("/admin/dashboard/imports")}
-                    secondaryActionLabel="Refresh Queue"
-                    onSecondaryAction={() => fetchCandidates(1)}
-                  />
-                ) : (
-                  <EmptyState
-                    variant="dark"
-                    icon={<Building className="h-7 w-7 text-slate-400" />}
-                    title="No Matching Candidates Found"
-                    description="No candidate companies match your active filters. Try adjusting your search query, classification, or corridor filters."
-                    actionLabel="Reset Filters"
-                    onAction={() => {
+          {/* Split Auditor Queue (Left 6 Cols) + Side-by-Side Comparison & Evidence Panel (Right 6 Cols) */}
+          <section className="bg-white border border-[#e2e8f0] grid grid-cols-1 lg:grid-cols-12 min-h-[640px] divide-y lg:divide-y-0 lg:divide-x divide-[#e2e8f0]">
+            {/* Left (6 Cols): Expandable Verification Queue */}
+            <div className="lg:col-span-6 flex flex-col justify-between">
+              {candidatesLoading ? (
+                <div className="py-24 flex flex-col items-center justify-center space-y-3">
+                  <Loader2 className="h-6 w-6 text-[#2832b1] animate-spin" />
+                  <span className="font-mono text-[11px] uppercase tracking-widest text-[#5a6a85]">
+                    Loading Verification Queue...
+                  </span>
+                </div>
+              ) : !candidateData || candidateData.items.length === 0 ? (
+                <div className="py-20 px-6 text-center space-y-2">
+                  <ShieldCheck className="h-9 w-9 text-emerald-600 mx-auto" />
+                  <h4 className="text-sm font-bold text-[#0b132b]">Candidate Queue Clear</h4>
+                  <p className="text-xs text-[#5a6a85] max-w-sm mx-auto">
+                    No MCA candidate records match your active filter criteria.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
                       setSearchQuery("");
                       setFilterStatus("all");
                       setFilterClassification("all");
                       setFilterLocality("All Localities");
                       setExcludeRejected(true);
                     }}
-                  />
-                )}
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-800 bg-slate-950/60 text-slate-400 font-semibold uppercase tracking-wider">
-                      <th className="py-3 px-4 sm:px-6">Company &amp; CIN</th>
-                      <th className="py-3 px-4">Classification</th>
-                      <th className="py-3 px-4">Registered Office (MCA)</th>
-                      <th className="py-3 px-4">Operating Office</th>
-                      <th className="py-3 px-4 text-center">Status</th>
-                      <th className="py-3 px-4 text-right">Review Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/70 text-slate-300">
-                    {candidateData.items.map((candidate) => {
-                      const isStartup = candidate.entity_classification === "startup";
-                      const isEstablished = candidate.entity_classification === "established_company";
+                    className="mt-2 px-3 py-1.5 border border-[#2832b1] text-[#2832b1] text-xs font-bold hover:bg-[#eef1ff] cursor-pointer"
+                  >
+                    Reset Filters
+                  </button>
+                </div>
+              ) : (
+                <div className="divide-y divide-[#e8ecf4]">
+                  {candidateData.items.map((candidate) => {
+                    const isSelected = selectedCandidate?.cin === candidate.cin;
+                    const isExpanded = Boolean(expandedCins[candidate.cin]);
+                    const isStartup = candidate.entity_classification === "startup";
 
-                      return (
-                        <tr key={candidate.cin} className="hover:bg-slate-800/40 transition">
-                          {/* Company Name & CIN */}
-                          <td className="py-4 px-4 sm:px-6">
-                            <div className="font-bold text-white text-sm">{candidate.name}</div>
-                            <div className="text-[11px] text-slate-400 mt-0.5 truncate max-w-xs" title={candidate.legal_name}>
-                              {candidate.legal_name}
-                            </div>
-                            <div className="flex items-center gap-1.5 mt-1">
-                              <span className="font-mono text-[10px] text-indigo-400 bg-indigo-500/10 px-1.5 py-0.2 rounded border border-indigo-500/20">
-                                {candidate.cin}
+                    return (
+                      <div
+                        key={candidate.cin}
+                        onClick={() => syncReviewPanel(candidate)}
+                        className={`transition-colors cursor-pointer ${
+                          isSelected
+                            ? "bg-[#eef1ff]/55 border-l-4 border-l-[#2832b1]"
+                            : "hover:bg-[#f8f9fd]"
+                        }`}
+                      >
+                        <div className="px-5 py-4 flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span
+                                className={`w-2 h-2 rounded-full shrink-0 ${
+                                  candidate.verification_status === "Verified"
+                                    ? "bg-emerald-600"
+                                    : candidate.verification_status === "Rejected"
+                                    ? "bg-rose-500"
+                                    : "bg-[#e17942]"
+                                }`}
+                              />
+                              <h3 className="text-sm font-extrabold text-[#0b132b] truncate">
+                                {candidate.name}
+                              </h3>
+                              <span
+                                className={`text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 ${
+                                  isStartup
+                                    ? "bg-[#eef1ff] text-[#2832b1]"
+                                    : "bg-slate-100 text-[#5a6a85]"
+                                }`}
+                              >
+                                {candidate.entity_classification.replace(/_/g, " ")}
                               </span>
-                              {candidate.founded_year && (
-                                <span className="text-[10px] text-slate-500">
-                                  Est. {candidate.founded_year}
-                                </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 text-[11px] font-mono text-[#5a6a85] mt-1 pl-4 flex-wrap">
+                              <span className="text-[#2832b1] font-semibold">{candidate.cin}</span>
+                              <span className="text-slate-300">·</span>
+                              <span>{candidate.locality || "Bengaluru"}</span>
+                              {candidate.actual_operating_office_address && (
+                                <>
+                                  <span className="text-slate-300">·</span>
+                                  <span className="text-emerald-700 font-bold">OFFICE CONFIRMED</span>
+                                </>
                               )}
                             </div>
-                          </td>
+                          </div>
 
-                          {/* Entity Classification */}
-                          <td className="py-4 px-4">
-                            <Badge
-                              variant={isStartup ? "indigo" : isEstablished ? "secondary" : "warning"}
-                              size="sm"
-                            >
-                              {isStartup
-                                ? "Tech Startup"
-                                : isEstablished
-                                ? "Established Co."
-                                : "Needs Review"}
-                            </Badge>
-                            <div className="text-[10px] text-slate-400 mt-1 max-w-[150px] truncate">
-                              {candidate.industry || candidate.mca_sector}
-                            </div>
-                          </td>
-
-                          {/* Registered Office (MCA) */}
-                          <td className="py-4 px-4 max-w-xs">
-                            <div className="flex items-start gap-1.5">
-                              <MapPin className="h-3.5 w-3.5 text-slate-400 mt-0.5 shrink-0" />
-                              <div className="text-[11px] text-slate-300 leading-tight">
-                                <span className="font-semibold text-white">{candidate.locality || "Bengaluru"}</span>
-                                {candidate.postal_code && (
-                                  <span className="text-slate-400 font-mono ml-1">({candidate.postal_code})</span>
-                                )}
-                                <p className="text-[10px] text-slate-400 line-clamp-1 mt-0.5" title={candidate.registered_address}>
-                                  {candidate.registered_address}
-                                </p>
-                              </div>
-                            </div>
-                          </td>
-
-                          {/* Operating Office */}
-                          <td className="py-4 px-4 max-w-xs">
-                            {candidate.actual_operating_office_address ? (
-                              <div className="text-[11px] text-indigo-300 bg-indigo-500/10 p-2 rounded-xl border border-indigo-500/20">
-                                <span className="font-semibold block text-[10px] uppercase text-indigo-400">
-                                  Confirmed Premises
-                                </span>
-                                <span className="line-clamp-1 text-[10px]" title={candidate.actual_operating_office_address}>
-                                  {candidate.actual_operating_office_address}
-                                </span>
-                              </div>
-                            ) : (
-                              <span className="text-[10px] text-slate-500 italic">
-                                Pending confirmation
-                              </span>
-                            )}
-                          </td>
-
-                          {/* Verification Status */}
-                          <td className="py-4 px-4 text-center">
-                            <Badge
-                              variant={
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span
+                              className={`font-mono text-[10px] font-bold uppercase px-2 py-0.5 border ${
                                 candidate.verification_status === "Verified"
-                                  ? "success"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                   : candidate.verification_status === "Rejected"
-                                  ? "danger"
-                                  : "warning"
-                              }
-                              size="sm"
+                                  ? "bg-rose-50 text-rose-700 border-rose-200"
+                                  : "bg-[#fff3ec] text-[#c45e28] border-[#e17942]/30"
+                              }`}
                             >
                               {candidate.verification_status}
-                            </Badge>
-                          </td>
-
-                          {/* Actions */}
-                          <td className="py-4 px-4 text-right">
-                            <div className="inline-flex items-center gap-2 justify-end">
-                              {candidate.verification_status === "Verified" && (
-                                <button
-                                  onClick={() => handlePromoteCandidate(candidate.cin)}
-                                  disabled={promotingCin === candidate.cin}
-                                  title="Promote verified startup into PostgreSQL database"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 hover:text-white text-emerald-400 text-xs font-semibold border border-emerald-500/30 transition shadow-sm disabled:opacity-50"
-                                >
-                                  {promotingCin === candidate.cin ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  ) : (
-                                    <Sparkles className="h-3.5 w-3.5" />
-                                  )}
-                                  <span>Promote to DB</span>
-                                </button>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setExpandedCins((prev) => ({
+                                  ...prev,
+                                  [candidate.cin]: !prev[candidate.cin],
+                                }));
+                              }}
+                              className="p-1 border border-[#e2e8f0] bg-white text-[#5a6a85] hover:text-[#2832b1] cursor-pointer"
+                              title="Quick address preview"
+                            >
+                              {isExpanded ? (
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5" />
                               )}
-                              <Button
-                                onClick={() => openReviewModal(candidate)}
-                                variant="secondary"
-                                size="sm"
-                                icon={<FileText className="h-3.5 w-3.5 text-indigo-400" />}
-                              >
-                                Review
-                              </Button>
+                            </button>
+                          </div>
+                        </div>
+
+                        {isExpanded && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="px-5 pb-4 pt-2 ml-4 border-t border-dashed border-[#e2e8f0] grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px]"
+                          >
+                            <div>
+                              <span className="font-mono text-[9px] uppercase text-[#5a6a85] font-bold block">
+                                Registered (MCA)
+                              </span>
+                              <p className="text-[#0b132b] mt-0.5 leading-snug">
+                                {candidate.registered_address}
+                              </p>
                             </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* Pagination Controls */}
-            {candidateData && candidateData.total > 0 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 border-t border-slate-800 bg-slate-950/40 text-xs text-slate-400">
-                <div>
-                  Showing{" "}
-                  <strong className="text-white">
-                    {(candidateData.page - 1) * candidateData.limit + 1}
-                  </strong>{" "}
-                  to{" "}
-                  <strong className="text-white">
-                    {Math.min(candidateData.page * candidateData.limit, candidateData.total)}
-                  </strong>{" "}
-                  of <strong className="text-white">{candidateData.total}</strong> candidate companies
+                            <div>
+                              <span className="font-mono text-[9px] uppercase text-[#2832b1] font-bold block">
+                                Operating Office
+                              </span>
+                              <p className="text-[#0b132b] mt-0.5 leading-snug">
+                                {candidate.actual_operating_office_address || "Pending confirmation"}
+                              </p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
+              )}
 
-                <div className="flex items-center gap-2">
-                  <button
-                    disabled={!candidateData.has_prev || candidatesLoading}
-                    onClick={() => fetchCandidates(candidatePage - 1)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-slate-800 text-white font-medium border border-slate-700 transition"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                    <span>Previous</span>
-                  </button>
-
-                  <span className="font-mono text-slate-300 px-2">
-                    Page {candidateData.page} of {candidateData.total_pages}
+              {/* Pagination */}
+              {candidateData && candidateData.total > 0 && (
+                <div className="px-5 py-3 border-t border-[#e2e8f0] bg-[#f8f9fd] flex items-center justify-between text-xs font-mono text-[#5a6a85]">
+                  <span>
+                    PG {candidateData.page}/{candidateData.total_pages} ({candidateData.total})
                   </span>
-
-                  <button
-                    disabled={!candidateData.has_next || candidatesLoading}
-                    onClick={() => fetchCandidates(candidatePage + 1)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-slate-800 text-white font-medium border border-slate-700 transition"
-                  >
-                    <span>Next</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================================== */}
-      {/* CANDIDATE VERIFICATION MODAL */}
-      {/* ============================================================================== */}
-      {selectedCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-200 shadow-2xl space-y-4">
-            {/* Modal Header */}
-            <div className="flex items-start justify-between pb-3 border-b border-slate-800">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="indigo" size="sm">
-                    MCA Candidate Review
-                  </Badge>
-                  <span className="font-mono text-[10px] text-slate-400">
-                    CIN: {selectedCandidate.cin}
-                  </span>
-                </div>
-                <h3 className="text-xl font-bold text-white mt-1">
-                  {selectedCandidate.name}
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  {selectedCandidate.legal_name}
-                </p>
-              </div>
-
-              <button
-                onClick={closeReviewModal}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {/* Notifications */}
-            {reviewSuccessMsg && (
-              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-300 flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span>{reviewSuccessMsg}</span>
-              </div>
-            )}
-            {reviewErrorMsg && (
-              <div className="p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-300 flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
-                <span>{reviewErrorMsg}</span>
-              </div>
-            )}
-
-            {/* Candidate Metadata Summary */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-              <div>
-                <span className="text-slate-400 block text-[10px]">Industry:</span>
-                <span className="font-semibold text-white">{selectedCandidate.industry || "Technology"}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[10px]">Incorporated:</span>
-                <span className="font-semibold text-white">
-                  {selectedCandidate.registration_date || selectedCandidate.founded_year || "Unknown"}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[10px]">MCA Status:</span>
-                <span className="font-semibold text-emerald-400">{selectedCandidate.company_status}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[10px]">Classification:</span>
-                <span className="font-semibold text-indigo-300 capitalize">
-                  {selectedCandidate.entity_classification.replace(/_/g, " ")}
-                </span>
-              </div>
-            </div>
-
-            {/* Address Comparison */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* Official Registered Office */}
-              <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-3 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-                  <MapPin className="h-3.5 w-3.5 text-amber-400" />
-                  <span>Official Registered Office (MCA)</span>
-                </div>
-                <p className="text-[11px] text-slate-300 bg-slate-900/80 p-2 rounded-lg border border-slate-800 leading-relaxed min-h-[50px]">
-                  {selectedCandidate.registered_address}
-                </p>
-                <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                  <span>Locality: {selectedCandidate.locality}</span>
-                  <span>PIN: {selectedCandidate.postal_code}</span>
-                </div>
-                <div className="text-[10px] text-slate-500 font-mono">
-                  Coords: {selectedCandidate.latitude.toFixed(4)}°, {selectedCandidate.longitude.toFixed(4)}° ({selectedCandidate.geocoding_source})
-                </div>
-              </div>
-
-              {/* Confirmed Operating Office */}
-              <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-3 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-300">
-                  <Building2 className="h-3.5 w-3.5 text-indigo-400" />
-                  <span>Confirmed Operating Office (Physical)</span>
-                </div>
-                <p className="text-[11px] text-slate-200 bg-slate-900/80 p-2 rounded-lg border border-indigo-500/30 leading-relaxed min-h-[50px]">
-                  {reviewOperatingAddress.trim() || (
-                    <span className="text-slate-500 italic">
-                      No separate operating office confirmed yet. Enter verified premises below if different from registered address.
-                    </span>
-                  )}
-                </p>
-                <div className="flex items-center justify-between text-[10px] text-indigo-400 font-mono">
-                  <span>Locality: {reviewOperatingLocality || selectedCandidate.locality}</span>
-                  <span>PIN: {reviewOperatingPincode || selectedCandidate.postal_code}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Review & Evidence Form */}
-            <form onSubmit={handleSaveVerification} className="space-y-4">
-              {/* Verification Status */}
-              <div>
-                <label className="block text-xs font-semibold text-white mb-2">
-                  Verification Status Decision <span className="text-rose-400">*</span>
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(["Needs Review", "Verified", "Rejected"] as CandidateVerificationStatus[]).map((st) => (
+                  <div className="flex items-center gap-1">
                     <button
-                      key={st}
                       type="button"
-                      onClick={() => setReviewStatus(st)}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                        reviewStatus === st
-                          ? st === "Verified"
-                            ? "bg-emerald-500 text-slate-950 border-emerald-400 shadow-md shadow-emerald-500/20 font-bold"
-                            : st === "Rejected"
-                            ? "bg-rose-500 text-white border-rose-400 shadow-md shadow-rose-500/20 font-bold"
-                            : "bg-amber-500 text-slate-950 border-amber-400 shadow-md shadow-amber-500/20 font-bold"
-                          : "bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700"
-                      }`}
+                      disabled={!candidateData.has_prev || candidatesLoading}
+                      onClick={() => fetchCandidates(candidatePage - 1)}
+                      className="px-2.5 py-1 border border-[#e2e8f0] bg-white hover:border-[#2832b1] disabled:opacity-40 text-[#0b132b] cursor-pointer"
                     >
-                      {reviewStatus === st && <Check className="h-3.5 w-3.5" />}
-                      <span>{st}</span>
+                      <ChevronLeft className="w-3.5 h-3.5 inline" /> PREV
                     </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Official Website & Evidence URL */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Official Website URL
-                  </label>
-                  <div className="relative">
-                    <Globe className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                    <input
-                      type="url"
-                      placeholder="https://company.com"
-                      value={reviewWebsite}
-                      onChange={(e) => setReviewWebsite(e.target.value)}
-                      className="w-full rounded-xl bg-slate-950/60 border border-slate-700 pl-8 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-                    />
+                    <button
+                      type="button"
+                      disabled={!candidateData.has_next || candidatesLoading}
+                      onClick={() => fetchCandidates(candidatePage + 1)}
+                      className="px-2.5 py-1 border border-[#e2e8f0] bg-white hover:border-[#2832b1] disabled:opacity-40 text-[#0b132b] cursor-pointer"
+                    >
+                      NEXT <ChevronRight className="w-3.5 h-3.5 inline" />
+                    </button>
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Evidence / Verification Proof URL
-                  </label>
-                  <div className="relative">
-                    <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                    <input
-                      type="url"
-                      placeholder="LinkedIn, Crunchbase, MCA filing URL..."
-                      value={reviewEvidenceUrl}
-                      onChange={(e) => setReviewEvidenceUrl(e.target.value)}
-                      className="w-full rounded-xl bg-slate-950/60 border border-slate-700 pl-8 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Actual Operating Office Address */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Actual Operating Office Address (Physical Premises)
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="Enter confirmed physical workplace address if different from MCA registered address..."
-                  value={reviewOperatingAddress}
-                  onChange={(e) => setReviewOperatingAddress(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950/60 border border-slate-700 p-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Operating Corridor / Locality
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Peenya, Koramangala, HSR..."
-                    value={reviewOperatingLocality}
-                    onChange={(e) => setReviewOperatingLocality(e.target.value)}
-                    className="w-full rounded-xl bg-slate-950/60 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Operating PIN Code
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="560xxx"
-                    value={reviewOperatingPincode}
-                    onChange={(e) => setReviewOperatingPincode(e.target.value)}
-                    className="w-full rounded-xl bg-slate-950/60 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* Reviewer Notes */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Auditor Review Notes &amp; Rationale
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="Notes regarding corporate verification, active engineering team, online presence, or rejection reason..."
-                  value={reviewNotes}
-                  onChange={(e) => setReviewNotes(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950/60 border border-slate-700 p-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-                />
-              </div>
-
-              {/* Verification Audit Info */}
-              {selectedCandidate.verification_date && (
-                <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-[10px] text-slate-400 flex items-center justify-between">
-                  <span>
-                    Last reviewed by: <strong className="text-white">{selectedCandidate.reviewed_by || "Admin"}</strong>
-                  </span>
-                  <span>
-                    Date: <strong className="text-white">{new Date(selectedCandidate.verification_date).toLocaleString()}</strong>
-                  </span>
                 </div>
               )}
+            </div>
 
-              {/* Promotion to PostgreSQL Section */}
-              {(reviewStatus === "Verified" || selectedCandidate.verification_status === "Verified") && (
-                <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <Sparkles className="h-4 w-4 text-emerald-400" />
-                      Promote to PostgreSQL Production Map
-                    </span>
-                    <span className="text-[11px] text-emerald-300 block mt-0.5">
-                      Instantly registers this startup and its verified operating office in PostgreSQL.
-                    </span>
+            {/* Right (6 Cols): Contextual Evidence & Side-by-Side Office Comparison */}
+            <aside className="lg:col-span-6 bg-[#f8f9fd]/40 flex flex-col">
+              {selectedCandidate ? (
+                <div className="p-6 space-y-5 flex-1">
+                  {/* Candidate Masthead */}
+                  <div className="pb-4 border-b border-[#e2e8f0]">
+                    <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-widest mb-1">
+                      <span className="text-[#2832b1] font-bold">
+                        EVIDENCE REVIEW // {selectedCandidate.cin}
+                      </span>
+                      <span className="text-emerald-700 font-bold">
+                        MCA: {selectedCandidate.company_status}
+                      </span>
+                    </div>
+                    <h2 className="text-xl font-black text-[#0b132b]">{selectedCandidate.name}</h2>
+                    <p className="text-xs text-[#5a6a85] mt-0.5">{selectedCandidate.legal_name}</p>
+
+                    <div className="mt-3 flex items-center gap-4 text-[11px] font-mono text-[#5a6a85] flex-wrap">
+                      <span>SECTOR: <strong className="text-[#0b132b]">{selectedCandidate.industry || "Tech"}</strong></span>
+                      <span>INC: <strong className="text-[#0b132b]">{selectedCandidate.registration_date || selectedCandidate.founded_year || "Unknown"}</strong></span>
+                    </div>
                   </div>
-                  <Button
-                    type="button"
-                    onClick={() => handlePromoteCandidate(selectedCandidate.cin)}
-                    disabled={promotingCin === selectedCandidate.cin}
-                    variant="emerald"
-                    size="sm"
-                    loading={promotingCin === selectedCandidate.cin}
-                    icon={<Sparkles className="h-3.5 w-3.5" />}
-                    className="shrink-0"
-                  >
-                    Promote to PostgreSQL
-                  </Button>
+
+                  {reviewSuccessMsg && (
+                    <div className="p-3 border border-emerald-200 bg-emerald-50 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>{reviewSuccessMsg}</span>
+                    </div>
+                  )}
+                  {reviewErrorMsg && (
+                    <div className="p-3 border border-rose-200 bg-rose-50 text-xs text-rose-800 font-semibold flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>{reviewErrorMsg}</span>
+                    </div>
+                  )}
+
+                  {/* True Side-by-Side Registered vs Operating Office Comparison */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 border border-[#e2e8f0] bg-white divide-y sm:divide-y-0 sm:divide-x divide-[#e2e8f0]">
+                    <div className="p-3.5 space-y-1.5">
+                      <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase text-[#c45e28]">
+                        <MapPin className="w-3.5 h-3.5 text-[#e17942]" />
+                        <span>Registered Office (MCA)</span>
+                      </div>
+                      <p className="text-[11px] text-[#0b132b] leading-relaxed min-h-[48px]">
+                        {selectedCandidate.registered_address}
+                      </p>
+                      <div className="font-mono text-[10px] text-[#5a6a85] pt-1 border-t border-[#e8ecf4] flex justify-between">
+                        <span>{selectedCandidate.locality}</span>
+                        <span>PIN {selectedCandidate.postal_code}</span>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 space-y-1.5 bg-[#eef1ff]/25">
+                      <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase text-[#2832b1]">
+                        <Building2 className="w-3.5 h-3.5 text-[#2832b1]" />
+                        <span>Operating Office (Verified)</span>
+                      </div>
+                      <p className="text-[11px] text-[#0b132b] leading-relaxed min-h-[48px]">
+                        {reviewOperatingAddress.trim() || (
+                          <span className="text-slate-400 italic">
+                            Unconfirmed — enter operating premises below if distinct from RoC filing.
+                          </span>
+                        )}
+                      </p>
+                      <div className="font-mono text-[10px] text-[#2832b1] font-semibold pt-1 border-t border-[#e8ecf4] flex justify-between">
+                        <span>{reviewOperatingLocality || selectedCandidate.locality}</span>
+                        <span>PIN {reviewOperatingPincode || selectedCandidate.postal_code}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Understated Auditor Decision Form */}
+                  <form onSubmit={handleSaveVerification} className="space-y-4">
+                    <div>
+                      <span className="font-mono text-[10px] font-bold uppercase text-[#5a6a85] block mb-1.5">
+                        Verification Decision *
+                      </span>
+                      <div className="grid grid-cols-3 border border-[#e2e8f0] bg-white divide-x divide-[#e2e8f0]">
+                        {(["Needs Review", "Verified", "Rejected"] as CandidateVerificationStatus[]).map((st) => {
+                          const active = reviewStatus === st;
+                          return (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() => setReviewStatus(st)}
+                              className={`py-2 px-2 text-[11px] font-mono font-bold uppercase flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                                active
+                                  ? st === "Verified"
+                                    ? "bg-emerald-600 text-white"
+                                    : st === "Rejected"
+                                    ? "bg-rose-600 text-white"
+                                    : "bg-[#e17942] text-white"
+                                  : "text-[#5a6a85] hover:text-[#0b132b]"
+                              }`}
+                            >
+                              {active && <Check className="w-3 h-3" />}
+                              <span>{st}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="font-mono text-[10px] font-bold uppercase text-[#5a6a85] block">
+                          Official Website
+                        </label>
+                        <div className="relative">
+                          <Globe className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="url"
+                            placeholder="https://company.com"
+                            value={reviewWebsite}
+                            onChange={(e) => setReviewWebsite(e.target.value)}
+                            className="w-full border border-[#e2e8f0] bg-white pl-8 pr-2.5 py-2 text-xs text-[#0b132b] focus:border-[#2832b1] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="font-mono text-[10px] font-bold uppercase text-[#5a6a85] block">
+                          Evidence Source URL
+                        </label>
+                        <div className="relative">
+                          <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="url"
+                            placeholder="LinkedIn, MCA filing..."
+                            value={reviewEvidenceUrl}
+                            onChange={(e) => setReviewEvidenceUrl(e.target.value)}
+                            className="w-full border border-[#e2e8f0] bg-white pl-8 pr-2.5 py-2 text-xs text-[#0b132b] focus:border-[#2832b1] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="font-mono text-[10px] font-bold uppercase text-[#5a6a85] block">
+                        Operating Office Address
+                      </label>
+                      <textarea
+                        rows={2}
+                        placeholder="Physical Bengaluru workplace address..."
+                        value={reviewOperatingAddress}
+                        onChange={(e) => setReviewOperatingAddress(e.target.value)}
+                        className="w-full border border-[#e2e8f0] bg-white p-2.5 text-xs text-[#0b132b] focus:border-[#2832b1] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="font-mono text-[10px] font-bold uppercase text-[#5a6a85] block">
+                          Operating Corridor
+                        </label>
+                        <input
+                          type="text"
+                          value={reviewOperatingLocality}
+                          onChange={(e) => setReviewOperatingLocality(e.target.value)}
+                          className="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#0b132b] focus:border-[#2832b1] focus:outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="font-mono text-[10px] font-bold uppercase text-[#5a6a85] block">
+                          Operating PIN
+                        </label>
+                        <input
+                          type="text"
+                          value={reviewOperatingPincode}
+                          onChange={(e) => setReviewOperatingPincode(e.target.value)}
+                          className="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs font-mono text-[#0b132b] focus:border-[#2832b1] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="font-mono text-[10px] font-bold uppercase text-[#5a6a85] block">
+                        Auditor Notes
+                      </label>
+                      <textarea
+                        rows={2}
+                        placeholder="Verification rationale or rejection cause..."
+                        value={reviewNotes}
+                        onChange={(e) => setReviewNotes(e.target.value)}
+                        className="w-full border border-[#e2e8f0] bg-white p-2.5 text-xs text-[#0b132b] focus:border-[#2832b1] focus:outline-none"
+                      />
+                    </div>
+
+                    {(reviewStatus === "Verified" || selectedCandidate.verification_status === "Verified") && (
+                      <div className="p-3.5 border border-emerald-200 bg-emerald-50 flex items-center justify-between gap-3">
+                        <div>
+                          <div className="text-xs font-bold text-emerald-900">Ready for Production Map</div>
+                          <div className="text-[11px] text-emerald-700">
+                            Register this startup and premises into PostgreSQL.
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handlePromoteCandidate(selectedCandidate.cin)}
+                          disabled={promotingCin === selectedCandidate.cin}
+                          className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                        >
+                          {promotingCin === selectedCandidate.cin ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Sparkles className="w-3.5 h-3.5" />
+                          )}
+                          <span>Promote to DB</span>
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="pt-2 flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={submittingReview}
+                        className="w-full sm:w-auto px-6 py-2.5 bg-[#2832b1] hover:bg-[#1b2282] text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        {submittingReview ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Check className="w-3.5 h-3.5" />
+                        )}
+                        <span>Save Audit Decision</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              ) : (
+                <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-[#5a6a85]">
+                  <ShieldCheck className="w-8 h-8 text-slate-300 mb-2" />
+                  <p className="text-xs font-mono uppercase">
+                    Select any candidate record from the queue to review evidence
+                  </p>
                 </div>
               )}
-
-              {/* Modal Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={closeReviewModal}
-                >
-                  Close
-                </Button>
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  loading={submittingReview}
-                  icon={<Check className="h-3.5 w-3.5" />}
-                >
-                  Save Verification Decision
-                </Button>
-              </div>
-            </form>
-          </div>
+            </aside>
+          </section>
         </div>
       )}
 
       {/* ============================================================================== */}
-      {/* TAB 2: Production Unverified Companies */}
+      {/* TAB 2: Production Unverified Companies (Structured Directory List) */}
       {/* ============================================================================== */}
       {activeTab === "companies" && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/90 overflow-hidden shadow-xl">
+        <section className="bg-white border border-[#e2e8f0] divide-y divide-[#e8ecf4]">
           {unverifiedCompanies.length === 0 ? (
             <div className="py-16 text-center space-y-2">
-              <div className="inline-flex p-3 rounded-full bg-emerald-500/10 text-emerald-400 mb-1">
-                <Sparkles className="h-6 w-6" />
-              </div>
-              <p className="text-sm font-semibold text-white">All Production Companies Verified</p>
-              <p className="text-xs text-slate-400">
-                100% of startup organizations in your database are currently marked as verified.
-              </p>
+              <CheckCircle2 className="h-7 w-7 text-emerald-600 mx-auto" />
+              <p className="text-sm font-bold text-[#0b132b]">All Production Companies Verified</p>
+              <p className="text-xs text-[#5a6a85]">100% of startup organizations in PostgreSQL are verified.</p>
             </div>
           ) : (
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-slate-800 bg-slate-950/60 text-slate-400 font-semibold uppercase tracking-wider">
-                  <th className="py-3 px-4">Company Name</th>
-                  <th className="py-3 px-4">Industry</th>
-                  <th className="py-3 px-4">Official Website</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/70 text-slate-300">
-                {unverifiedCompanies.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-800/40 transition">
-                    <td className="py-3.5 px-4 font-bold text-white text-sm">
-                      {c.name}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-300">
-                      <Badge variant="secondary" size="sm">
-                        {c.industry || "Technology"}
-                      </Badge>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {c.website || c.website_url ? (
-                        <a
-                          href={c.website || c.website_url || "#"}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-indigo-400 hover:underline"
-                        >
-                          <span>{c.website || c.website_url}</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      ) : (
-                        <span className="text-slate-500">Not provided</span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <Link
-                          href={`/admin/dashboard/companies/${c.id}/edit`}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-                          title="Edit Profile"
-                        >
-                          <Edit className="h-3.5 w-3.5" />
-                        </Link>
-                        <Button
-                          onClick={() => handleVerifyCompany(c)}
-                          variant="emerald"
-                          size="sm"
-                          loading={processingId === c.id}
-                          icon={<CheckCircle2 className="h-3 w-3" />}
-                        >
-                          Approve
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            unverifiedCompanies.map((c) => (
+              <div key={c.id} className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#f8f9fd]">
+                <div>
+                  <div className="text-sm font-extrabold text-[#0b132b]">{c.name}</div>
+                  <div className="flex items-center gap-3 text-xs font-mono text-[#5a6a85] mt-1 flex-wrap">
+                    <span>{c.industry || "Technology"}</span>
+                    {(c.website || c.website_url) && (
+                      <a
+                        href={c.website || c.website_url || "#"}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#2832b1] hover:underline inline-flex items-center gap-1"
+                      >
+                        <span>{c.website || c.website_url}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link
+                    href={`/admin/dashboard/companies/${c.id}/edit`}
+                    className="px-3 py-1.5 border border-[#e2e8f0] text-xs font-bold text-[#0b132b] hover:border-[#2832b1]"
+                  >
+                    Edit
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => handleVerifyCompany(c)}
+                    disabled={processingId === c.id}
+                    className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {processingId === c.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                    <span>Approve</span>
+                  </button>
+                </div>
+              </div>
+            ))
           )}
-        </div>
+        </section>
       )}
 
       {/* ============================================================================== */}
-      {/* TAB 3: Unverified Jobs */}
+      {/* TAB 3: Unverified Jobs (Structured Editorial List) */}
       {/* ============================================================================== */}
       {activeTab === "unverified_jobs" && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/90 overflow-hidden shadow-xl">
+        <section className="bg-white border border-[#e2e8f0] divide-y divide-[#e8ecf4]">
           {unverifiedJobs.length === 0 ? (
             <div className="py-16 text-center space-y-2">
-              <div className="inline-flex p-3 rounded-full bg-emerald-500/10 text-emerald-400 mb-1">
-                <CheckCircle2 className="h-6 w-6" />
-              </div>
-              <p className="text-sm font-semibold text-white">All Active Jobs Have Verified Sources</p>
-              <p className="text-xs text-slate-400">
-                Every job role is backed by an authentic source reference or official career posting.
-              </p>
+              <CheckCircle2 className="h-7 w-7 text-emerald-600 mx-auto" />
+              <p className="text-sm font-bold text-[#0b132b]">All Active Jobs Have Verified Sources</p>
+              <p className="text-xs text-[#5a6a85]">Every posting is backed by a verified career link.</p>
             </div>
           ) : (
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-slate-800 bg-slate-950/60 text-slate-400 font-semibold uppercase tracking-wider">
-                  <th className="py-3 px-4">Role Title</th>
-                  <th className="py-3 px-4">Company</th>
-                  <th className="py-3 px-4">Type</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/70 text-slate-300">
-                {unverifiedJobs.map((j) => (
-                  <tr key={j.id} className="hover:bg-slate-800/40 transition">
-                    <td className="py-3.5 px-4 font-bold text-white text-sm">
-                      {j.title}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-300">
-                      {j.company?.name || `Company #${j.company_id}`}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className="capitalize">{j.employment_type?.replace(/_/g, " ")}</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <Link href={`/admin/dashboard/jobs/${j.id}/edit`}>
-                        <Button variant="secondary" size="sm" icon={<Edit className="h-3 w-3" />}>
-                          Add Source Link
-                        </Button>
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            unverifiedJobs.map((j) => (
+              <div key={j.id} className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#f8f9fd]">
+                <div>
+                  <div className="text-sm font-extrabold text-[#0b132b]">{j.title}</div>
+                  <div className="text-xs font-mono text-[#5a6a85] mt-1">
+                    {j.company?.name || `Company #${j.company_id}`} · {j.employment_type?.replace(/_/g, " ")}
+                  </div>
+                </div>
+                <Link
+                  href={`/admin/dashboard/jobs/${j.id}/edit`}
+                  className="px-3.5 py-1.5 border border-[#2832b1] text-[#2832b1] hover:bg-[#eef1ff] text-xs font-bold inline-flex items-center gap-1.5 self-start sm:self-auto"
+                >
+                  <Edit className="w-3.5 h-3.5" />
+                  <span>Attach Source URL</span>
+                </Link>
+              </div>
+            ))
           )}
-        </div>
+        </section>
       )}
 
       {/* ============================================================================== */}
-      {/* TAB 4: Expired Jobs */}
+      {/* TAB 4: Expired Jobs (Structured Editorial List) */}
       {/* ============================================================================== */}
       {activeTab === "expired_jobs" && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/90 overflow-hidden shadow-xl">
+        <section className="bg-white border border-[#e2e8f0] divide-y divide-[#e8ecf4]">
           {expiredJobs.length === 0 ? (
             <div className="py-16 text-center space-y-2">
-              <div className="inline-flex p-3 rounded-full bg-emerald-500/10 text-emerald-400 mb-1">
-                <CheckCircle2 className="h-6 w-6" />
-              </div>
-              <p className="text-sm font-semibold text-white">No Expired Job Postings</p>
-              <p className="text-xs text-slate-400">
-                There are no job postings past their scheduled expiration window.
-              </p>
+              <CheckCircle2 className="h-7 w-7 text-emerald-600 mx-auto" />
+              <p className="text-sm font-bold text-[#0b132b]">No Expired Job Postings</p>
+              <p className="text-xs text-[#5a6a85]">All postings are within their active window.</p>
             </div>
           ) : (
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-slate-800 bg-slate-950/60 text-slate-400 font-semibold uppercase tracking-wider">
-                  <th className="py-3 px-4">Role Title</th>
-                  <th className="py-3 px-4">Company</th>
-                  <th className="py-3 px-4">Expiration Date</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/70 text-slate-300">
-                {expiredJobs.map((j) => (
-                  <tr key={j.id} className="hover:bg-slate-800/40 transition">
-                    <td className="py-3.5 px-4 font-bold text-white text-sm">
-                      {j.title}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-300">
-                      {j.company?.name || `Company #${j.company_id}`}
-                    </td>
-                    <td className="py-3.5 px-4 text-rose-400 font-mono">
-                      {j.expires_at ? new Date(j.expires_at).toLocaleDateString() : "Expired"}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <Link
-                          href={`/admin/dashboard/jobs/${j.id}/edit`}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-                          title="Edit Job"
-                        >
-                          <Edit className="h-3.5 w-3.5" />
-                        </Link>
-                        <Button
-                          onClick={() => handleReactivateJob(j)}
-                          variant="secondary"
-                          size="sm"
-                          loading={processingId === j.id}
-                          icon={<RefreshCw className="h-3 w-3" />}
-                        >
-                          Reactivate
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            expiredJobs.map((j) => (
+              <div key={j.id} className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#f8f9fd]">
+                <div>
+                  <div className="text-sm font-extrabold text-[#0b132b]">{j.title}</div>
+                  <div className="text-xs font-mono text-[#5a6a85] mt-1 flex items-center gap-2">
+                    <span>{j.company?.name || `Company #${j.company_id}`}</span>
+                    <span className="text-rose-600 font-bold">
+                      EXP: {j.expires_at ? new Date(j.expires_at).toLocaleDateString() : "Expired"}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link
+                    href={`/admin/dashboard/jobs/${j.id}/edit`}
+                    className="px-3 py-1.5 border border-[#e2e8f0] text-xs font-bold text-[#0b132b] hover:border-[#2832b1]"
+                  >
+                    Edit
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => handleReactivateJob(j)}
+                    disabled={processingId === j.id}
+                    className="px-3.5 py-1.5 bg-[#2832b1] hover:bg-[#1b2282] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {processingId === j.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                    <span>Reactivate</span>
+                  </button>
+                </div>
+              </div>
+            ))
           )}
-        </div>
+        </section>
       )}
     </div>
   );

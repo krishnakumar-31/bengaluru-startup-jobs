@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { Shield, Lock, User, ArrowRight, AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
+import Image from "next/image";
+import { Shield, Lock, User, ArrowRight, AlertCircle, Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
 import { useAdminAuth } from "@/lib/admin-auth";
 
 export default function AdminLoginPage() {
@@ -24,9 +25,12 @@ export default function AdminLoginPage() {
 
   if (admin && !isLoading) {
     return (
-      <div className="min-h-screen flex flex-col justify-center items-center bg-slate-950 px-4 text-center">
-        <Loader2 className="h-6 w-6 text-indigo-400 animate-spin mb-3" />
-        <p className="text-xs text-slate-400">Authenticated session active. Redirecting to dashboard...</p>
+      <div className="min-h-screen flex flex-col justify-center items-center bg-[#f8f9fd] px-4 text-center">
+        <div className="w-12 h-12 rounded-2xl bg-[#eef1ff] border border-[#2832b1]/20 flex items-center justify-center text-[#2832b1] mb-4 shadow-sm animate-pulse">
+          <Loader2 className="h-6 w-6 animate-spin" />
+        </div>
+        <p className="text-sm font-semibold text-[#0b132b]">Authorized Session Active</p>
+        <p className="text-xs text-[#5a6a85] mt-1">Redirecting to Prabisha Tech Hub Command Center...</p>
       </div>
     );
   }
@@ -34,7 +38,7 @@ export default function AdminLoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password) {
-      setError("Please enter both username and password.");
+      setError("Please enter both administrator username and password.");
       return;
     }
 
@@ -50,77 +54,118 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center bg-slate-950 px-4 sm:px-6 lg:px-8 relative overflow-hidden font-sans">
-      {/* Subtle SaaS grid backdrop pattern */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:3rem_3rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] opacity-20 pointer-events-none" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen flex flex-col justify-between bg-[#f8f9fd] text-[#0b132b] font-sans relative selection:bg-[#2832b1]/10 selection:text-[#2832b1]">
+      {/* Precision Micro-Grid & Structural Lines */}
+      <div className="absolute inset-0 pointer-events-none opacity-40" style={{
+        backgroundImage: "linear-gradient(to right, rgba(40,50,177,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(40,50,177,0.04) 1px, transparent 1px)",
+        backgroundSize: "40px 40px"
+      }} />
 
-      <div className="relative w-full max-w-md space-y-8">
-        {/* Header Branding */}
-        <div className="text-center space-y-3">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-indigo-800 text-white shadow-xl shadow-indigo-500/20 font-bold">
-            <Shield className="h-7 w-7 text-white" />
+      {/* Top Utility Header */}
+      <header className="relative z-10 w-full max-w-7xl mx-auto px-6 py-6 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="relative h-9 w-32 sm:w-40">
+            <Image
+              src="/prabisha-logo.png"
+              alt="Prabisha Consulting"
+              fill
+              className="object-contain object-left"
+              priority
+            />
           </div>
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Super Admin Portal
-            </h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Bengaluru Startup Jobs Map • Administrative Control Plane
+          <span className="hidden sm:inline-block h-4 w-px bg-slate-200" />
+          <span className="hidden sm:inline-block text-[11px] font-mono tracking-wider text-[#5a6a85] uppercase">
+            Tech Hub · BLR Map
+          </span>
+        </div>
+        <Link
+          href="/"
+          className="text-xs font-medium text-[#5a6a85] hover:text-[#2832b1] transition-colors flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200/80 hover:border-[#2832b1]/30 bg-white/70 backdrop-blur-sm"
+        >
+          <span>Explore Public Portal</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+      </header>
+
+      {/* Main Login Card */}
+      <main className="relative z-10 w-full max-w-md mx-auto px-6 py-8">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-[0_10px_30px_-5px_rgba(40,50,177,0.06),0_4px_10px_-2px_rgba(11,19,43,0.03)] p-8 sm:p-10 relative overflow-hidden">
+          {/* Subtle Top Brand Accent Bar */}
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#2832b1] via-[#3b82f6] to-[#e17942]" />
+
+          {/* Heading */}
+          <div className="mb-8">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-[#2832b1] font-semibold bg-[#eef1ff] px-2.5 py-0.5 rounded-full border border-[#2832b1]/15">
+                Administrative Gateway
+              </span>
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-[#0b132b]">
+              Sign in to Control Plane
+            </h1>
+            <p className="text-xs text-[#5a6a85] mt-1.5 leading-relaxed">
+              Authenticate to manage startups, job vacancies, geographical offices, and verification queues.
             </p>
           </div>
-        </div>
 
-        {/* Login Card */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 sm:p-8 shadow-2xl backdrop-blur-md">
+          {/* Error Message */}
           {error && (
-            <div className="mb-6 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-300 flex items-start gap-2.5">
-              <AlertCircle className="h-4 w-4 text-rose-400 mt-0.5 shrink-0" />
-              <span>{error}</span>
+            <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs text-rose-700 flex items-start gap-2.5 animate-in fade-in-50 duration-200">
+              <AlertCircle className="h-4 w-4 text-rose-500 mt-0.5 shrink-0" />
+              <div className="leading-relaxed">
+                <span className="font-semibold block">Authentication Error</span>
+                <span>{error}</span>
+              </div>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Username Input */}
+          {/* Login Form */}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Username */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">
-                Administrator Username
+              <label className="text-xs font-semibold text-[#0b132b] flex items-center justify-between">
+                <span>Administrator Identifier</span>
+                <span className="text-[10px] font-mono text-[#5a6a85]">admin_user</span>
               </label>
               <div className="relative flex items-center">
-                <User className="absolute left-3.5 h-4 w-4 text-slate-400 pointer-events-none" />
+                <User className="absolute left-3.5 h-4 w-4 text-[#5a6a85] pointer-events-none" />
                 <input
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="admin"
                   required
-                  className="w-full rounded-xl border border-slate-700 bg-slate-800/80 py-2.5 pl-10 pr-3 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                  autoComplete="username"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-3.5 text-sm text-[#0b132b] placeholder-slate-400 focus:bg-white focus:border-[#2832b1] focus:outline-none focus:ring-2 focus:ring-[#2832b1]/10 transition-all font-mono"
                 />
               </div>
             </div>
 
-            {/* Password Input */}
+            {/* Password */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-slate-300">
-                  Password
+                <label className="text-xs font-semibold text-[#0b132b]">
+                  Secret Key
                 </label>
+                <span className="text-[10px] font-mono text-[#5a6a85]">bcrypt-protected</span>
               </div>
               <div className="relative flex items-center">
-                <Lock className="absolute left-3.5 h-4 w-4 text-slate-400 pointer-events-none" />
+                <Lock className="absolute left-3.5 h-4 w-4 text-[#5a6a85] pointer-events-none" />
                 <input
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full rounded-xl border border-slate-700 bg-slate-800/80 py-2.5 pl-10 pr-10 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                  autoComplete="current-password"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-10 text-sm text-[#0b132b] placeholder-slate-400 focus:bg-white focus:border-[#2832b1] focus:outline-none focus:ring-2 focus:ring-[#2832b1]/10 transition-all"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 text-slate-400 hover:text-slate-200 cursor-pointer"
-                  aria-label="Toggle password visibility"
+                  className="absolute right-3 text-[#5a6a85] hover:text-[#0b132b] transition-colors p-1"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -128,43 +173,42 @@ export default function AdminLoginPage() {
             </div>
 
             {/* Submit CTA */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 px-4 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 hover:bg-indigo-500 transition active:scale-98 disabled:opacity-60 cursor-pointer"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Verifying Credentials...</span>
-                </>
-              ) : (
-                <>
-                  <span>Sign In to Super Admin</span>
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </button>
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full h-11 flex items-center justify-center gap-2 rounded-xl bg-[#2832b1] hover:bg-[#1b2282] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Verifying Session...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Enter Control Plane</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+            </div>
           </form>
 
-          {/* Security Disclaimer */}
-          <div className="mt-6 pt-5 border-t border-slate-800 text-center">
-            <p className="text-[11px] text-slate-500">
-              Protected by cryptographic bcrypt hashing and same-origin HttpOnly cookies.
-            </p>
+          {/* Security Policy Badge */}
+          <div className="mt-8 pt-5 border-t border-slate-100 flex items-center justify-between text-[11px] text-[#5a6a85]">
+            <div className="flex items-center gap-1.5">
+              <Shield className="h-3.5 w-3.5 text-[#2832b1]" />
+              <span>Same-Origin HttpOnly Cookies</span>
+            </div>
+            <span className="font-mono text-[10px] text-slate-400">v0.1.0</span>
           </div>
         </div>
+      </main>
 
-        {/* Return to Public Website */}
-        <div className="text-center">
-          <Link
-            href="/"
-            className="text-xs text-slate-400 hover:text-indigo-400 transition"
-          >
-            ← Return to Bengaluru Startup Jobs Map
-          </Link>
-        </div>
-      </div>
+      {/* Footer */}
+      <footer className="relative z-10 w-full max-w-7xl mx-auto px-6 py-6 text-center text-xs text-[#5a6a85]">
+        <p>© {new Date().getFullYear()} Prabisha Consulting Limited. All rights reserved. Bengaluru Startup Jobs Map.</p>
+      </footer>
     </div>
   );
 }

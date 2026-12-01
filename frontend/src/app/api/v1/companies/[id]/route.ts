@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { serializeCompanyDetail, COMMON_HEADERS } from "@/lib/api-serializers";
+import { serializeCompanyDetail, COMMON_HEADERS, isPrerenderInterrupted } from "@/lib/api-serializers";
+import { SAMPLE_COMPANIES } from "@/lib/sample-data";
 
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  try {
-    const { id } = await context.params;
-    const numericId = parseInt(id, 10);
+  const { id } = await context.params;
+  const numericId = parseInt(id, 10);
 
+  try {
     const company = await prisma.company.findFirst({
       where: !isNaN(numericId)
         ? { id: numericId }
@@ -24,21 +25,28 @@ export async function GET(
       },
     });
 
-    if (!company) {
-      return NextResponse.json(
-        { detail: `Company with ID ${id} not found` },
-        { status: 404, headers: COMMON_HEADERS }
-      );
+    if (company) {
+      return NextResponse.json(serializeCompanyDetail(company), {
+        headers: COMMON_HEADERS,
+      });
     }
+  } catch (error) {
+    if (isPrerenderInterrupted(error)) throw error;
+  }
 
-    return NextResponse.json(serializeCompanyDetail(company), {
+  // Fallback to sample data
+  const sample = SAMPLE_COMPANIES.find(
+    (c) => (!isNaN(numericId) && c.id === numericId) || c.slug === id
+  );
+
+  if (sample) {
+    return NextResponse.json(serializeCompanyDetail(sample), {
       headers: COMMON_HEADERS,
     });
-  } catch (error) {
-    console.error("Error in GET /api/v1/companies/[id]:", error);
-    return NextResponse.json(
-      { detail: "Internal server error fetching company details" },
-      { status: 500, headers: COMMON_HEADERS }
-    );
   }
+
+  return NextResponse.json(
+    { detail: `Company with ID ${id} not found` },
+    { status: 404, headers: COMMON_HEADERS }
+  );
 }

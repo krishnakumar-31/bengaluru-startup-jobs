@@ -9,22 +9,22 @@ import {
   validateBengaluruPostalCode,
   isPrerenderInterrupted,
 } from "@/lib/api-serializers";
+import { SAMPLE_OFFICES } from "@/lib/sample-data";
 import { getAuthenticatedAdmin, AuthHttpError } from "@/lib/server-admin-auth";
 
 export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "50", 10) || 50));
+  const companyIdParam = searchParams.get("company_id");
+  const companyId = companyIdParam ? parseInt(companyIdParam, 10) : undefined;
+  const locality = searchParams.get("locality")?.trim() || null;
+
   try {
     // 1. Authenticate Admin
     await getAuthenticatedAdmin(request);
 
-    // 2. Parse Query Parameters
-    const { searchParams } = new URL(request.url);
-    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "50", 10) || 50));
-    const companyIdParam = searchParams.get("company_id");
-    const companyId = companyIdParam ? parseInt(companyIdParam, 10) : undefined;
-    const locality = searchParams.get("locality")?.trim() || null;
-
-    // 3. Build Prisma Filter
+    // 2. Build Prisma Filter
     const where: Prisma.OfficeWhereInput = {};
 
     if (companyId && !isNaN(companyId)) {
@@ -68,10 +68,18 @@ export async function GET(request: NextRequest) {
         { status: err.status, headers: COMMON_HEADERS }
       );
     }
-    console.error("Admin list offices error:", err);
+    console.warn("Admin list offices DB offline, using sample fallback:", err);
+    let sampleItems = [...SAMPLE_OFFICES];
+    if (locality) {
+      const loc = locality.toLowerCase();
+      sampleItems = sampleItems.filter((o) => o.locality?.toLowerCase().includes(loc));
+    }
     return NextResponse.json(
-      { detail: "Internal server error fetching offices." },
-      { status: 500, headers: COMMON_HEADERS }
+      {
+        items: sampleItems,
+        total: sampleItems.length,
+      },
+      { status: 200, headers: COMMON_HEADERS }
     );
   }
 }

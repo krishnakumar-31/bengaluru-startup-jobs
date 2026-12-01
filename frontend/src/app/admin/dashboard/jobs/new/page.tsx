@@ -3,16 +3,16 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Save, AlertCircle, Loader2, Briefcase, Sparkles, DollarSign, Building2 } from "lucide-react";
+import { ArrowLeft, Save, AlertCircle, Loader2, Briefcase, Sparkles, Building2, MapPin } from "lucide-react";
 import { adminCreateJob, adminGetCompanies, adminGetOffices } from "@/lib/admin-api";
 import { ApiCompany, OfficeResponse } from "@/types/api";
-import { Button } from "@/components/ui/button";
+import { slugify } from "@/lib/api-serializers";
 
 export default function NewJobPage() {
   const router = useRouter();
 
   const [companies, setCompanies] = useState<ApiCompany[]>([]);
-  const [offices, setOffices] = useState<(OfficeResponse & { company_name?: string })[]>([]);
+  const [offices, setOffices] = useState<(OfficeResponse & { company_name?: string | null })[]>([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
 
   // Form states
@@ -20,7 +20,7 @@ export default function NewJobPage() {
   const [officeId, setOfficeId] = useState<number | "">("");
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
-  const [employmentType, setEmploymentType] = useState("full_time");
+  const [employmentType, setEmploymentType] = useState("full-time");
   const [workMode, setWorkMode] = useState("in-office");
   const [vacancies, setVacancies] = useState<number | "">(1);
   const [experienceLevel, setExperienceLevel] = useState("mid");
@@ -29,7 +29,7 @@ export default function NewJobPage() {
   const [salaryMin, setSalaryMin] = useState<number | "">("");
   const [salaryMax, setSalaryMax] = useState<number | "">("");
   const [currency, setCurrency] = useState("INR");
-  const [skillsRaw, setSkillsRaw] = useState("Python, FastAPI, PostgreSQL");
+  const [skillsRaw, setSkillsRaw] = useState("React, TypeScript, Next.js, Node.js");
   const [applicationUrl, setApplicationUrl] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [description, setDescription] = useState("");
@@ -70,28 +70,23 @@ export default function NewJobPage() {
     ? offices.filter((off) => off.company_id === Number(companyId))
     : offices;
 
+  const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setTitle(val);
+    if (!slug || slug === slugify(title)) {
+      setSlug(slugify(val));
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!companyId) {
-      setError("Please select a company.");
+      setError("Please select a hiring company.");
       return;
     }
     if (!title.trim()) {
       setError("Job title is required.");
-      return;
-    }
-    if (!description.trim()) {
-      setError("Job description is required.");
-      return;
-    }
-
-    if (
-      salaryMin !== "" &&
-      salaryMax !== "" &&
-      Number(salaryMin) > Number(salaryMax)
-    ) {
-      setError("Minimum salary cannot exceed maximum salary.");
       return;
     }
 
@@ -101,7 +96,7 @@ export default function NewJobPage() {
     const skills = skillsRaw
       .split(",")
       .map((s) => s.trim())
-      .filter(Boolean);
+      .filter((s) => s.length > 0);
 
     try {
       await adminCreateJob({
@@ -109,23 +104,20 @@ export default function NewJobPage() {
         office_id: officeId ? Number(officeId) : undefined,
         title: title.trim(),
         slug: slug.trim() || undefined,
-        description: description.trim(),
         employment_type: employmentType,
         work_mode: workMode,
-        vacancies: vacancies !== "" ? Number(vacancies) : 1,
-        experience_level: experienceLevel || undefined,
-        experience_min: experienceMin !== "" ? Number(experienceMin) : undefined,
-        experience_max: experienceMax !== "" ? Number(experienceMax) : undefined,
-        workplace_type: workMode,
-        salary_min: salaryMin !== "" ? Number(salaryMin) : undefined,
-        salary_max: salaryMax !== "" ? Number(salaryMax) : undefined,
-        currency: currency || "INR",
-        salary_currency: currency || "INR",
-        skills: skills.length > 0 ? skills : undefined,
+        vacancies: vacancies ? Number(vacancies) : 1,
+        experience_level: experienceLevel,
+        experience_min: experienceMin ? Number(experienceMin) : undefined,
+        experience_max: experienceMax ? Number(experienceMax) : undefined,
+        salary_min: salaryMin ? Number(salaryMin) : undefined,
+        salary_max: salaryMax ? Number(salaryMax) : undefined,
+        currency,
+        skills,
         application_url: applicationUrl.trim() || undefined,
         source_url: sourceUrl.trim() || undefined,
-        job_source_url: sourceUrl.trim() || undefined,
-        status: status || "active",
+        description: description.trim() || undefined,
+        status,
       });
 
       router.push("/admin/dashboard/jobs");
@@ -138,336 +130,347 @@ export default function NewJobPage() {
   if (loadingInitial) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[350px] space-y-3">
-        <Loader2 className="h-7 w-7 text-indigo-400 animate-spin" />
-        <p className="text-xs text-slate-400">Loading form dependencies...</p>
+        <Loader2 className="h-7 w-7 text-[#2832b1] animate-spin" />
+        <p className="text-xs text-[#5a6a85] font-mono">INITIALIZING VACANCY EDITOR...</p>
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="max-w-4xl space-y-6 font-sans">
       {/* Header */}
       <div>
         <Link
           href="/admin/dashboard/jobs"
-          className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-indigo-400 transition"
+          className="inline-flex items-center gap-1.5 text-xs text-[#5a6a85] hover:text-[#2832b1] transition mb-3"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to Jobs</span>
+          <span>Back to Opportunities</span>
         </Link>
-        <div className="flex items-center gap-3 mt-2">
-          <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#eef1ff] text-[#2832b1] border border-[#2832b1]/20 flex items-center justify-center font-bold">
             <Briefcase className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-white">Post New Job Opening</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Add a new job vacancy and attach it to an approved Bengaluru startup and office location.
+            <h1 className="text-2xl font-bold tracking-tight text-[#0b132b]">
+              Post New Opportunity
+            </h1>
+            <p className="text-xs text-[#5a6a85] mt-0.5">
+              Index a verified career vacancy with compensation specifications and corridor location.
             </p>
           </div>
         </div>
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-300 flex items-start gap-2.5">
-          <AlertCircle className="h-4 w-4 text-rose-400 mt-0.5 shrink-0" />
+        <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/80 text-xs text-rose-700 flex items-start gap-2.5">
+          <AlertCircle className="h-4 w-4 text-rose-500 mt-0.5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Form */}
-      <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 sm:p-8 space-y-6 shadow-xl">
-        {/* Company & Office Selection */}
+      {/* Main Form */}
+      <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6 shadow-xs">
+        {/* Section 1: Role Identity & Association */}
         <div>
-          <h3 className="text-sm font-semibold text-white flex items-center gap-2 mb-4 pb-2 border-b border-slate-800">
-            <Building2 className="h-4 w-4 text-indigo-400" />
-            Company & Office Location
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#0b132b] font-mono">
+              [01] Role Identity &amp; Corporate Association
+            </h3>
+            <span className="text-[10px] font-mono text-[#2832b1] bg-[#eef1ff] px-2 py-0.5 rounded font-semibold">
+              MANDATORY
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            {/* Company Selection */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">
-                Startup Company <span className="text-rose-400">*</span>
-              </label>
+              <label className="font-semibold text-[#0b132b]">Hiring Startup / Company *</label>
               <select
-                required
                 value={companyId}
                 onChange={(e) => {
                   setCompanyId(Number(e.target.value));
                   setOfficeId("");
                 }}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                required
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] font-medium focus:bg-white focus:border-[#2832b1] focus:outline-none"
               >
-                <option value="">Select Company</option>
+                <option value="">Select a company...</option>
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} {c.is_verified ? "✓" : ""}
+                    {c.name} ({c.industry || "Tech"})
                   </option>
                 ))}
               </select>
             </div>
 
+            {/* Office Premises Selection */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">
-                Bengaluru Office Location
-              </label>
+              <label className="font-semibold text-[#0b132b]">Locality / Office Location</label>
               <select
                 value={officeId}
                 onChange={(e) => setOfficeId(e.target.value ? Number(e.target.value) : "")}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
               >
-                <option value="">Main / HQ Office (or Unassigned)</option>
+                <option value="">Default Bengaluru HQ (or unassigned)</option>
                 {availableOffices.map((off) => (
                   <option key={off.id} value={off.id}>
-                    {off.name || off.locality} ({off.locality || "Bengaluru"}) {off.is_headquarters ? "★ HQ" : ""}
+                    {off.name || "Bengaluru Premises"} ({off.locality || "Bengaluru"})
                   </option>
                 ))}
               </select>
+            </div>
+
+            {/* Role Title */}
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="font-semibold text-[#0b132b]">Job Title *</label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={handleTitleChange}
+                placeholder="e.g. Senior Backend Engineer - High Frequency Platform"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
+              />
+            </div>
+
+            {/* URL Slug */}
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="font-semibold text-[#0b132b]">Job URL Slug</label>
+              <input
+                type="text"
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                placeholder="senior-backend-engineer"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] font-mono focus:bg-white focus:border-[#2832b1] focus:outline-none"
+              />
             </div>
           </div>
         </div>
 
-        {/* Role Details */}
+        {/* Section 2: Work Mode & Experience */}
         <div>
-          <h3 className="text-sm font-semibold text-white flex items-center gap-2 mb-4 pb-2 border-b border-slate-800">
-            <Sparkles className="h-4 w-4 text-indigo-400" />
-            Role Details & Classification
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">
-                Job Title <span className="text-rose-400">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Senior Frontend Engineer"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
-              />
-            </div>
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#0b132b] font-mono">
+              [02] Work Parameters &amp; Experience
+            </h3>
+          </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            {/* Employment Type */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">
-                URL Slug <span className="text-slate-500 font-normal">(auto-generated if empty)</span>
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. senior-frontend-engineer"
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Employment Type</label>
+              <label className="font-semibold text-[#0b132b]">Engagement Type</label>
               <select
                 value={employmentType}
                 onChange={(e) => setEmploymentType(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
               >
-                <option value="full_time">Full Time</option>
-                <option value="part_time">Part Time</option>
-                <option value="contract">Contract</option>
+                <option value="full-time">Full-Time Permanent</option>
+                <option value="part-time">Part-Time</option>
+                <option value="contract">Contractor / Consultant</option>
                 <option value="internship">Internship</option>
               </select>
             </div>
 
+            {/* Work Mode */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Work Mode</label>
+              <label className="font-semibold text-[#0b132b]">Work Location Mode</label>
               <select
                 value={workMode}
                 onChange={(e) => setWorkMode(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
               >
-                <option value="in-office">In-Office</option>
-                <option value="hybrid">Hybrid</option>
-                <option value="remote">Remote</option>
+                <option value="in-office">In-Office (Bengaluru Hub)</option>
+                <option value="hybrid">Hybrid (Corridor Hub)</option>
+                <option value="remote">Fully Remote</option>
               </select>
             </div>
 
+            {/* Seniority */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Experience Level</label>
+              <label className="font-semibold text-[#0b132b]">Seniority Tier</label>
               <select
                 value={experienceLevel}
                 onChange={(e) => setExperienceLevel(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
               >
-                <option value="entry">Entry Level</option>
-                <option value="junior">Junior (1-3 yrs)</option>
-                <option value="mid">Mid Level (3-5 yrs)</option>
-                <option value="senior">Senior (5-8 yrs)</option>
-                <option value="lead">Lead / Staff (8+ yrs)</option>
+                <option value="entry">Entry Level / Graduate</option>
+                <option value="mid">Mid Level</option>
+                <option value="senior">Senior Staff</option>
+                <option value="lead">Principal / Lead / Executive</option>
               </select>
             </div>
 
+            {/* Min Experience */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Number of Vacancies</label>
+              <label className="font-semibold text-[#0b132b]">Min Experience (Years)</label>
+              <input
+                type="number"
+                min="0"
+                max="30"
+                value={experienceMin}
+                onChange={(e) => setExperienceMin(e.target.value ? Number(e.target.value) : "")}
+                placeholder="3"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
+              />
+            </div>
+
+            {/* Max Experience */}
+            <div className="space-y-1.5">
+              <label className="font-semibold text-[#0b132b]">Max Experience (Years)</label>
+              <input
+                type="number"
+                min="0"
+                max="30"
+                value={experienceMax}
+                onChange={(e) => setExperienceMax(e.target.value ? Number(e.target.value) : "")}
+                placeholder="7"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
+              />
+            </div>
+
+            {/* Vacancies */}
+            <div className="space-y-1.5">
+              <label className="font-semibold text-[#0b132b]">Open Positions</label>
               <input
                 type="number"
                 min="1"
-                max="50"
+                max="100"
                 value={vacancies}
-                onChange={(e) => setVacancies(e.target.value === "" ? "" : Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Min Experience (Yrs)</label>
-              <input
-                type="number"
-                min="0"
-                max="30"
-                placeholder="e.g. 3"
-                value={experienceMin}
-                onChange={(e) => setExperienceMin(e.target.value === "" ? "" : Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Max Experience (Yrs)</label>
-              <input
-                type="number"
-                min="0"
-                max="30"
-                placeholder="e.g. 6"
-                value={experienceMax}
-                onChange={(e) => setExperienceMax(e.target.value === "" ? "" : Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                onChange={(e) => setVacancies(e.target.value ? Number(e.target.value) : 1)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
               />
             </div>
           </div>
         </div>
 
-        {/* Compensation & Skills */}
+        {/* Section 3: Compensation */}
         <div>
-          <h3 className="text-sm font-semibold text-white flex items-center gap-2 mb-4 pb-2 border-b border-slate-800">
-            <DollarSign className="h-4 w-4 text-indigo-400" />
-            Compensation & Required Skills
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#0b132b] font-mono">
+              [03] Annual Compensation Package (INR)
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Salary Min (INR)</label>
+              <label className="font-semibold text-[#0b132b]">Minimum Annual CTC</label>
               <input
                 type="number"
                 step="50000"
-                placeholder="e.g. 1500000"
                 value={salaryMin}
-                onChange={(e) => setSalaryMin(e.target.value === "" ? "" : Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                onChange={(e) => setSalaryMin(e.target.value ? Number(e.target.value) : "")}
+                placeholder="2000000 (20L)"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] font-mono focus:bg-white focus:border-[#2832b1] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Salary Max (INR)</label>
+              <label className="font-semibold text-[#0b132b]">Maximum Annual CTC</label>
               <input
                 type="number"
                 step="50000"
-                placeholder="e.g. 2800000"
                 value={salaryMax}
-                onChange={(e) => setSalaryMax(e.target.value === "" ? "" : Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                onChange={(e) => setSalaryMax(e.target.value ? Number(e.target.value) : "")}
+                placeholder="3500000 (35L)"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] font-mono focus:bg-white focus:border-[#2832b1] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Currency</label>
-              <input
-                type="text"
+              <label className="font-semibold text-[#0b132b]">Currency</label>
+              <select
                 value={currency}
-                onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition font-mono"
-              />
-            </div>
-
-            <div className="sm:col-span-3 space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">
-                Skills / Tech Stack <span className="text-slate-500 font-normal">(comma-separated)</span>
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. React, TypeScript, Next.js, GraphQL"
-                value={skillsRaw}
-                onChange={(e) => setSkillsRaw(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
-              />
+                onChange={(e) => setCurrency(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] font-mono focus:bg-white focus:border-[#2832b1] focus:outline-none"
+              >
+                <option value="INR">INR (₹ Indian Rupee)</option>
+                <option value="USD">USD ($ US Dollar)</option>
+                <option value="EUR">EUR (€ Euro)</option>
+                <option value="GBP">GBP (£ British Pound)</option>
+              </select>
             </div>
           </div>
         </div>
 
-        {/* URLs & Description */}
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Section 4: Skills & URLs */}
+        <div className="space-y-4 text-xs">
+          <div className="space-y-1.5">
+            <label className="font-semibold text-[#0b132b]">Required Skills (Comma separated)</label>
+            <input
+              type="text"
+              value={skillsRaw}
+              onChange={(e) => setSkillsRaw(e.target.value)}
+              placeholder="Python, FastAPI, React, PostgreSQL, Docker"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Direct Application URL</label>
+              <label className="font-semibold text-[#0b132b]">Direct Application / ATS URL</label>
               <input
                 type="url"
-                placeholder="https://jobs.lever.co/company/..."
                 value={applicationUrl}
                 onChange={(e) => setApplicationUrl(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                placeholder="https://jobs.lever.co/zerodha/..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Original Job Source URL</label>
+              <label className="font-semibold text-[#0b132b]">Source / Reference Link</label>
               <input
                 type="url"
-                placeholder="https://careers.company.com/job/..."
                 value={sourceUrl}
                 onChange={(e) => setSourceUrl(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                placeholder="https://linkedin.com/jobs/view/..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
               />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Job Posting Status</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
-              >
-                <option value="active">Active (Visible on public map)</option>
-                <option value="expired">Expired</option>
-                <option value="closed">Closed</option>
-              </select>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300">
-              Job Description <span className="text-rose-400">*</span>
-            </label>
+            <label className="font-semibold text-[#0b132b]">Full Role Description</label>
             <textarea
-              rows={5}
-              required
-              placeholder="Outline responsibilities, team structure, and qualifications..."
+              rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950/60 p-3.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition leading-relaxed"
+              placeholder="Detailed description of technical requirements, mission, and day-to-day work..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="font-semibold text-[#0b132b]">Initial Listing Status</label>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
+            >
+              <option value="active">Active (Visible to Candidate Map)</option>
+              <option value="closed">Closed / Archived</option>
+              <option value="expired">Expired</option>
+            </select>
           </div>
         </div>
 
-        {/* Buttons */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
-          <Link href="/admin/dashboard/jobs">
-            <Button variant="ghost" size="sm">
-              Cancel
-            </Button>
-          </Link>
-          <Button
-            type="submit"
-            variant="primary"
-            size="sm"
-            loading={saving}
-            icon={<Save className="h-4 w-4" />}
+        {/* Submit Actions */}
+        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+          <Link
+            href="/admin/dashboard/jobs"
+            className="px-4 py-2 text-xs font-semibold text-[#5a6a85] hover:text-[#0b132b] rounded-xl hover:bg-slate-100 transition"
           >
-            Post Job
-          </Button>
+            Cancel
+          </Link>
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-5 py-2.5 bg-[#2832b1] hover:bg-[#1b2282] text-white text-xs font-semibold rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? "Publishing..." : "Commit Job Listing"}</span>
+          </button>
         </div>
       </form>
     </div>

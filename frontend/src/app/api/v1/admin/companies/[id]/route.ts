@@ -8,6 +8,7 @@ import {
   slugify,
   isPrerenderInterrupted,
 } from "@/lib/api-serializers";
+import { SAMPLE_COMPANIES } from "@/lib/sample-data";
 import { getAuthenticatedAdmin, AuthHttpError } from "@/lib/server-admin-auth";
 
 interface RouteParams {
@@ -15,13 +16,14 @@ interface RouteParams {
 }
 
 export async function GET(request: NextRequest, { params }: RouteParams) {
+  const { id } = await params;
+  const companyId = parseInt(id, 10);
+
   try {
     // 1. Authenticate Admin
     await getAuthenticatedAdmin(request);
 
-    // 2. Parse Company ID
-    const { id } = await params;
-    const companyId = parseInt(id, 10);
+    // 2. Validate Company ID
     if (isNaN(companyId)) {
       return NextResponse.json(
         { detail: "Invalid company ID. Must be an integer." },
@@ -63,6 +65,16 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         { status: err.status, headers: COMMON_HEADERS }
       );
     }
+    const found = SAMPLE_COMPANIES.find(
+      (c) => c.id === companyId || c.slug === String(id)
+    );
+    if (found) {
+      return NextResponse.json(found, {
+        status: 200,
+        headers: COMMON_HEADERS,
+      });
+    }
+
     console.error("Admin get company error:", err);
     return NextResponse.json(
       { detail: "Internal server error fetching company." },

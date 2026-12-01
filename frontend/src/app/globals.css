@@ -5,11 +5,24 @@
   --background: #ffffff;
   --foreground: #080d18;
 
+  /* Prabisha Consulting Official Brand Tokens */
+  --prabisha-blue: #2832b1;
+  --prabisha-blue-dark: #1b2282;
+  --prabisha-blue-light: #eef1ff;
+  --prabisha-orange: #e17942;
+  --prabisha-orange-dark: #c45e28;
+  --prabisha-orange-light: #fff3ec;
+  --prabisha-ink: #0b132b;
+  --prabisha-slate: #5a6a85;
+  --prabisha-canvas: #f8f9fd;
+  --prabisha-surface: #ffffff;
+  --prabisha-border: #e2e8f0;
+
   /* Premium Reference Brand Identity */
   --header-bg: #ffffff;
   --hero-bg: #080d18;
-  --accent-orange: #f97316;
-  --accent-orange-hover: #ea580c;
+  --accent-orange: #e17942;
+  --accent-orange-hover: #c45e28;
   --text-primary: #ffffff;
   --text-secondary: #cbd5e1;
   --text-muted: #64748b;
@@ -74,6 +87,66 @@ body {
   background: #475569;
 }
 
+/* Editorial Swiss Admin Utility Classes */
+.admin-canvas {
+  background-color: #f8f9fd;
+  background-image: 
+    linear-gradient(to right, rgba(40, 50, 177, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(40, 50, 177, 0.03) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.admin-grid-lines {
+  background-image: radial-gradient(rgba(40, 50, 177, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.admin-panel {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px 0 rgba(11, 19, 43, 0.03), 0 1px 2px -1px rgba(11, 19, 43, 0.02);
+}
+
+.admin-panel-hover {
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.admin-panel-hover:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 4px 12px -2px rgba(40, 50, 177, 0.06), 0 2px 6px -2px rgba(11, 19, 43, 0.04);
+}
+
+.admin-hairline-b {
+  border-bottom: 1px solid #e8ecf4;
+}
+
+.admin-hairline-t {
+  border-top: 1px solid #e8ecf4;
+}
+
+.admin-hairline-r {
+  border-right: 1px solid #e8ecf4;
+}
+
+.admin-hairline-l {
+  border-left: 1px solid #e8ecf4;
+}
+
+@keyframes admin-page-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.admin-page-enter {
+  animation: admin-page-enter 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 /* Custom Leaflet Map styling */
 .leaflet-container {
   width: 100%;
@@ -102,9 +175,10 @@ body {
   background: #ffffff;
 }
 
-.custom-map-pin {
-  background: transparent;
-  border: none;
+.custom-map-pin,
+.prabisha-map-pin {
+  background: transparent !important;
+  border: none !important;
 }
 
 /* Shimmer pulse effect */
