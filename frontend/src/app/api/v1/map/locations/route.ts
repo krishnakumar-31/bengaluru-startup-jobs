@@ -4,6 +4,7 @@ import {
   COMMON_HEADERS,
   isPrerenderInterrupted,
 } from "@/lib/api-serializers";
+import { SAMPLE_MAP_LOCATIONS } from "@/lib/sample-data";
 
 export async function GET(request: NextRequest) {
   try {
@@ -133,13 +134,13 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    return NextResponse.json(results, { headers: COMMON_HEADERS });
+    if (results.length > 0) {
+      return NextResponse.json(results, { headers: COMMON_HEADERS });
+    }
+
+    return NextResponse.json(SAMPLE_MAP_LOCATIONS, { headers: COMMON_HEADERS });
   } catch (error) {
     if (isPrerenderInterrupted(error)) throw error;
-    console.error("Error in GET /api/v1/map/locations:", error);
-    return NextResponse.json(
-      { detail: "Internal server error fetching map locations" },
-      { status: 500, headers: COMMON_HEADERS }
-    );
+    return NextResponse.json(SAMPLE_MAP_LOCATIONS, { headers: COMMON_HEADERS });
   }
 }

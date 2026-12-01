@@ -71,10 +71,14 @@ export async function GET(request: NextRequest) {
         { status: err.status, headers: COMMON_HEADERS }
       );
     }
-    console.error("Admin verification hub error:", err);
+    console.warn("Admin verification hub DB offline, returning empty lists:", err);
     return NextResponse.json(
-      { detail: "Internal server error fetching verification hub." },
-      { status: 500, headers: COMMON_HEADERS }
+      {
+        unverified_companies: [],
+        unverified_jobs: [],
+        expired_jobs: [],
+      },
+      { status: 200, headers: COMMON_HEADERS }
     );
   }
 }

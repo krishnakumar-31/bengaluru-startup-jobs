@@ -68,3 +68,5 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     );
   }
 }
+
+export { PATCH as POST, PATCH as PUT };

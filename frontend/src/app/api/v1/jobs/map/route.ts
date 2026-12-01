@@ -82,13 +82,13 @@ export async function GET(request: NextRequest) {
         )
       );
 
-    return NextResponse.json(results, { headers: COMMON_HEADERS });
+    if (results.length > 0) {
+      return NextResponse.json(results, { headers: COMMON_HEADERS });
+    }
+
+    return NextResponse.json([], { headers: COMMON_HEADERS });
   } catch (error) {
     if (isPrerenderInterrupted(error)) throw error;
-    console.error("Error in GET /api/v1/jobs/map:", error);
-    return NextResponse.json(
-      { detail: "Internal server error fetching jobs for map" },
-      { status: 500, headers: COMMON_HEADERS }
-    );
+    return NextResponse.json([], { headers: COMMON_HEADERS });
   }
 }

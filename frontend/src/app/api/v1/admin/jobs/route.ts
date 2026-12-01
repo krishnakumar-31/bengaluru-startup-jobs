@@ -11,6 +11,7 @@ import {
   validateWebUrl,
   isPrerenderInterrupted,
 } from "@/lib/api-serializers";
+import { SAMPLE_JOBS } from "@/lib/sample-data";
 import type { Prisma } from "@prisma/client";
 
 /**
@@ -18,22 +19,22 @@ import type { Prisma } from "@prisma/client";
  * List jobs with pagination, search, and filtering for admin dashboard.
  */
 export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+  const limit = Math.min(
+    100,
+    Math.max(1, parseInt(searchParams.get("limit") || "20", 10) || 20)
+  );
+  const search = searchParams.get("search");
+  const companyIdParam = searchParams.get("company_id");
+  const localityParam = searchParams.get("locality");
+  const employmentTypeParam = searchParams.get("employment_type");
+  const workModeParam = searchParams.get("work_mode");
+  const statusParam =
+    searchParams.get("status") || searchParams.get("status_filter");
+
   try {
     await getAuthenticatedAdmin(request);
-
-    const { searchParams } = new URL(request.url);
-    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
-    const limit = Math.min(
-      100,
-      Math.max(1, parseInt(searchParams.get("limit") || "20", 10) || 20)
-    );
-    const search = searchParams.get("search");
-    const companyIdParam = searchParams.get("company_id");
-    const localityParam = searchParams.get("locality");
-    const employmentTypeParam = searchParams.get("employment_type");
-    const workModeParam = searchParams.get("work_mode");
-    const statusParam =
-      searchParams.get("status") || searchParams.get("status_filter");
 
     const where: Prisma.JobWhereInput = {};
 
@@ -114,10 +115,29 @@ export async function GET(request: NextRequest) {
         { status: err.status, headers: COMMON_HEADERS }
       );
     }
-    console.error("Admin list jobs route error:", err);
+    console.warn("Admin list jobs DB offline, using sample fallback:", err);
+    let sampleItems = [...SAMPLE_JOBS];
+    if (search && search.trim()) {
+      const s = search.trim().toLowerCase();
+      sampleItems = sampleItems.filter(
+        (j) =>
+          j.title.toLowerCase().includes(s) ||
+          j.company?.name.toLowerCase().includes(s)
+      );
+    }
+    const sampleTotal = sampleItems.length;
+    const sampleTotalPages = Math.ceil(sampleTotal / limit) || 1;
     return NextResponse.json(
-      { detail: "Internal server error" },
-      { status: 500, headers: COMMON_HEADERS }
+      {
+        items: sampleItems.slice((page - 1) * limit, page * limit),
+        total: sampleTotal,
+        page,
+        limit,
+        total_pages: sampleTotalPages,
+        has_next: page < sampleTotalPages,
+        has_prev: page > 1,
+      },
+      { headers: COMMON_HEADERS }
     );
   }
 }

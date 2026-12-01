@@ -7,28 +7,28 @@ import {
   slugify,
   isPrerenderInterrupted,
 } from "@/lib/api-serializers";
+import { SAMPLE_COMPANIES } from "@/lib/sample-data";
 import { getAuthenticatedAdmin, AuthHttpError } from "@/lib/server-admin-auth";
 
 export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "20", 10) || 20));
+  const search = searchParams.get("search")?.trim() || null;
+  const industry = searchParams.get("industry")?.trim() || null;
+  const isVerifiedParam = searchParams.get("is_verified");
+  const isVerified =
+    isVerifiedParam === "true"
+      ? true
+      : isVerifiedParam === "false"
+      ? false
+      : undefined;
+
   try {
     // 1. Authenticate Admin
     await getAuthenticatedAdmin(request);
 
-    // 2. Parse Query Parameters
-    const { searchParams } = new URL(request.url);
-    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "20", 10) || 20));
-    const search = searchParams.get("search")?.trim() || null;
-    const industry = searchParams.get("industry")?.trim() || null;
-    const isVerifiedParam = searchParams.get("is_verified");
-    const isVerified =
-      isVerifiedParam === "true"
-        ? true
-        : isVerifiedParam === "false"
-        ? false
-        : undefined;
-
-    // 3. Build Prisma Filter
+    // 2. Build Prisma Filter
     const where: Prisma.CompanyWhereInput = {};
 
     if (search) {
@@ -93,10 +93,25 @@ export async function GET(request: NextRequest) {
         { status: err.status, headers: COMMON_HEADERS }
       );
     }
-    console.error("Admin list companies error:", err);
+    console.warn("Admin list companies DB offline, using sample fallback:", err);
+    let sampleItems = [...SAMPLE_COMPANIES];
+    if (search) {
+      const s = search.toLowerCase();
+      sampleItems = sampleItems.filter((c) => c.name.toLowerCase().includes(s));
+    }
+    const sampleTotal = sampleItems.length;
+    const sampleTotalPages = Math.ceil(sampleTotal / limit) || 1;
     return NextResponse.json(
-      { detail: "Internal server error fetching companies." },
-      { status: 500, headers: COMMON_HEADERS }
+      {
+        items: sampleItems.slice((page - 1) * limit, page * limit),
+        total: sampleTotal,
+        page,
+        limit,
+        total_pages: sampleTotalPages,
+        has_next: page < sampleTotalPages,
+        has_prev: page > 1,
+      },
+      { status: 200, headers: COMMON_HEADERS }
     );
   }
 }

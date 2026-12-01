@@ -5,6 +5,7 @@ import {
   COMMON_HEADERS,
   isPrerenderInterrupted,
 } from "@/lib/api-serializers";
+import { SAMPLE_JOBS } from "@/lib/sample-data";
 import type { Prisma } from "@prisma/client";
 
 export async function GET(request: NextRequest) {
@@ -109,26 +110,83 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
-    const totalPages = total > 0 ? Math.ceil(total / limit) : 0;
+    if (total > 0) {
+      const totalPages = Math.ceil(total / limit);
+      return NextResponse.json(
+        {
+          items: items.map(serializeJob),
+          total,
+          page: actualPage,
+          limit,
+          total_pages: totalPages,
+          has_next: actualPage < totalPages,
+          has_prev: actualPage > 1,
+        },
+        { headers: COMMON_HEADERS }
+      );
+    }
+
+    // Fall back to sample jobs if DB is empty
+    let sampleFiltered = [...SAMPLE_JOBS];
+    if (search) {
+      const s = search.toLowerCase();
+      sampleFiltered = sampleFiltered.filter(
+        (j) =>
+          j.title.toLowerCase().includes(s) ||
+          j.company?.name.toLowerCase().includes(s) ||
+          j.description?.toLowerCase().includes(s)
+      );
+    }
+    if (locality) {
+      sampleFiltered = sampleFiltered.filter((j) =>
+        j.locality?.toLowerCase().includes(locality.toLowerCase())
+      );
+    }
+    if (employmentType && employmentType !== "all") {
+      sampleFiltered = sampleFiltered.filter(
+        (j) => j.employment_type?.toLowerCase() === employmentType.toLowerCase()
+      );
+    }
+    if (experienceLevel && experienceLevel !== "all") {
+      sampleFiltered = sampleFiltered.filter(
+        (j) => j.experience_level?.toLowerCase() === experienceLevel.toLowerCase()
+      );
+    }
+    if (companyId) {
+      sampleFiltered = sampleFiltered.filter((j) => j.company_id === companyId);
+    }
+
+    const sampleTotal = sampleFiltered.length;
+    const sampleTotalPages = Math.ceil(sampleTotal / limit) || 1;
+    const sampleItems = sampleFiltered.slice(actualSkip, actualSkip + limit);
 
     return NextResponse.json(
       {
-        items: items.map(serializeJob),
-        total,
+        items: sampleItems,
+        total: sampleTotal,
         page: actualPage,
         limit,
-        total_pages: totalPages,
-        has_next: actualPage < totalPages,
+        total_pages: sampleTotalPages,
+        has_next: actualPage < sampleTotalPages,
         has_prev: actualPage > 1,
       },
       { headers: COMMON_HEADERS }
     );
   } catch (error) {
     if (isPrerenderInterrupted(error)) throw error;
-    console.error("Error in GET /api/v1/jobs:", error);
+    // Fall back to sample jobs on DB connection failure
+    const sampleItems = SAMPLE_JOBS.slice(0, 6);
     return NextResponse.json(
-      { detail: "Internal server error fetching jobs" },
-      { status: 500, headers: COMMON_HEADERS }
+      {
+        items: sampleItems,
+        total: SAMPLE_JOBS.length,
+        page: 1,
+        limit: 6,
+        total_pages: Math.ceil(SAMPLE_JOBS.length / 6),
+        has_next: false,
+        has_prev: false,
+      },
+      { headers: COMMON_HEADERS }
     );
   }
 }

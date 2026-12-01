@@ -14,12 +14,10 @@ import {
   ExternalLink,
   Building2,
   Globe,
-  Sparkles,
+  CheckCircle2,
 } from "lucide-react";
 import { adminGetCompany, adminUpdateCompany } from "@/lib/admin-api";
 import { CompanyResponse } from "@/types/api";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 export default function EditCompanyPage() {
   const router = useRouter();
@@ -118,362 +116,331 @@ export default function EditCompanyPage() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[350px] space-y-3">
-        <Loader2 className="h-7 w-7 text-indigo-400 animate-spin" />
-        <p className="text-xs text-slate-400">Loading company details...</p>
+        <Loader2 className="h-7 w-7 text-[#2832b1] animate-spin" />
+        <p className="text-xs text-[#5a6a85] font-mono">LOADING COMPANY PROFILE...</p>
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl space-y-6">
-      {/* Back button & Header */}
+    <div className="max-w-4xl space-y-6 font-sans">
+      {/* Header */}
       <div>
         <Link
           href="/admin/dashboard/companies"
-          className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-indigo-400 transition"
+          className="inline-flex items-center gap-1.5 text-xs text-[#5a6a85] hover:text-[#2832b1] transition mb-3"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to Companies</span>
+          <span>Back to Startup Directory</span>
         </Link>
-        <div className="flex items-center gap-3 mt-2">
-          <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#eef1ff] text-[#2832b1] border border-[#2832b1]/20 flex items-center justify-center font-bold">
             <Building2 className="h-5 w-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-2xl font-bold tracking-tight text-white">{name || "Edit Startup"}</h2>
+              <h1 className="text-2xl font-bold tracking-tight text-[#0b132b]">{name || "Edit Startup"}</h1>
               {isVerified ? (
-                <Badge variant="success" size="sm">
-                  Verified
-                </Badge>
+                <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                  VERIFIED
+                </span>
               ) : (
-                <Badge variant="secondary" size="sm">
-                  Unverified
-                </Badge>
+                <span className="text-[10px] font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                  AUDIT PENDING
+                </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Update company profile metadata, official links, and verified status.
+            <p className="text-xs text-[#5a6a85] mt-0.5">
+              Update corporate metadata, tech sector, contact endpoints, and verification status.
             </p>
           </div>
         </div>
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-300 flex items-start gap-2.5">
-          <AlertCircle className="h-4 w-4 text-rose-400 mt-0.5 shrink-0" />
+        <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/80 text-xs text-rose-700 flex items-start gap-2.5">
+          <AlertCircle className="h-4 w-4 text-rose-500 mt-0.5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Form Card */}
-      <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 sm:p-8 space-y-6 shadow-xl">
-        {/* Identity & Legal */}
+      {/* Main Form */}
+      <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6 shadow-xs">
+        {/* Section 1: Identity & Legal */}
         <div>
-          <h3 className="text-sm font-semibold text-white flex items-center gap-2 mb-4 pb-2 border-b border-slate-800">
-            <Sparkles className="h-4 w-4 text-indigo-400" />
-            Company Identity & Legal Details
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Company Name */}
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#0b132b] font-mono">
+              [01] Identity &amp; Corporate Metadata
+            </h3>
+            <span className="text-[10px] font-mono text-[#2832b1] bg-[#eef1ff] px-2 py-0.5 rounded font-semibold">
+              ID: {companyId}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">
-                Company Name <span className="text-rose-400">*</span>
-              </label>
+              <label className="font-semibold text-[#0b132b]">Company Name *</label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Zerodha"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
               />
             </div>
 
-            {/* Slug */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">URL Slug</label>
+              <label className="font-semibold text-[#0b132b]">URL Slug *</label>
               <input
                 type="text"
-                placeholder="e.g. zerodha"
+                required
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] font-mono focus:bg-white focus:border-[#2832b1] focus:outline-none"
               />
             </div>
 
-            {/* CIN */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">
-                MCA CIN <span className="text-slate-500 font-normal">(Corporate Identity Number)</span>
-              </label>
+              <label className="font-semibold text-[#0b132b]">MCA CIN (Corporate Identity Number)</label>
               <input
                 type="text"
-                placeholder="e.g. U72900KA2020PTC123456"
                 value={cin}
-                onChange={(e) => setCin(e.target.value.toUpperCase())}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 font-mono focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                onChange={(e) => setCin(e.target.value)}
+                placeholder="U72900KA2020PTC123456"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] font-mono focus:bg-white focus:border-[#2832b1] focus:outline-none"
               />
             </div>
 
-            {/* Industry */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Industry</label>
+              <label className="font-semibold text-[#0b132b]">Industry Sector</label>
               <select
                 value={industry}
                 onChange={(e) => setIndustry(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
               >
                 <option value="FinTech">FinTech</option>
-                <option value="E-commerce">E-commerce</option>
                 <option value="Developer Tools">Developer Tools</option>
-                <option value="FoodTech / Logistics">FoodTech / Logistics</option>
-                <option value="EdTech">EdTech</option>
-                <option value="HealthTech">HealthTech</option>
                 <option value="AI / ML">AI / ML</option>
                 <option value="Enterprise SaaS">Enterprise SaaS</option>
-                <option value="Other">Other</option>
+                <option value="E-Commerce">E-Commerce</option>
+                <option value="HealthTech">HealthTech</option>
+                <option value="EdTech">EdTech</option>
+                <option value="CleanTech">CleanTech</option>
+                <option value="Gaming">Gaming</option>
+                <option value="Hardware / IoT">Hardware / IoT</option>
               </select>
             </div>
           </div>
         </div>
 
-        {/* Contact & Web */}
+        {/* Section 2: Contact & Web Presence */}
         <div>
-          <h3 className="text-sm font-semibold text-white flex items-center gap-2 mb-4 pb-2 border-b border-slate-800">
-            <Globe className="h-4 w-4 text-indigo-400" />
-            Contact & Web Presence
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Website */}
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#0b132b] font-mono">
+              [02] Web Presence &amp; Operational Scale
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Official Website URL</label>
+              <label className="font-semibold text-[#0b132b]">Official Website URL</label>
               <input
                 type="url"
-                placeholder="https://company.com"
                 value={website}
                 onChange={(e) => setWebsite(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                placeholder="https://company.com"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
               />
             </div>
 
-            {/* Email */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Contact Email</label>
-              <input
-                type="email"
-                placeholder="careers@company.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
-              />
-            </div>
-
-            {/* Phone */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Contact Phone</label>
-              <input
-                type="text"
-                placeholder="+91-80-..."
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
-              />
-            </div>
-
-            {/* Logo URL */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Logo Image URL</label>
+              <label className="font-semibold text-[#0b132b]">Company Logo Image URL</label>
               <input
                 type="url"
-                placeholder="https://company.com/logo.png"
                 value={logoUrl}
                 onChange={(e) => setLogoUrl(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                placeholder="https://example.com/logo.png"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
               />
             </div>
 
-            {/* Company Size */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Company Size</label>
+              <label className="font-semibold text-[#0b132b]">Recruitment Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="careers@company.com"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold text-[#0b132b]">Contact Phone</label>
+              <input
+                type="text"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+91 80 1234 5678"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold text-[#0b132b]">Incorporation / Founded Year</label>
+              <input
+                type="number"
+                value={foundedYear}
+                onChange={(e) => setFoundedYear(e.target.value ? Number(e.target.value) : "")}
+                min="1990"
+                max={new Date().getFullYear()}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold text-[#0b132b]">Team Scale</label>
               <select
                 value={companySize}
                 onChange={(e) => setCompanySize(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
               >
-                <option value="1-10">1-10 employees</option>
-                <option value="11-50">11-50 employees</option>
-                <option value="51-200">51-200 employees</option>
-                <option value="201-500">201-500 employees</option>
-                <option value="500+">500+ employees</option>
+                <option value="1-10">1-10 Employees (Seed / Stealth)</option>
+                <option value="11-50">11-50 Employees (Early Stage)</option>
+                <option value="51-200">51-200 Employees (Growth / Series A-B)</option>
+                <option value="201-500">201-500 Employees (Scaleup / Series C+)</option>
+                <option value="501-1000">501-1000 Employees (Late Stage / Pre-IPO)</option>
+                <option value="1000+">1000+ Employees (Enterprise / Unicorn)</option>
               </select>
             </div>
-
-            {/* Founded Year */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Founded Year</label>
-              <input
-                type="number"
-                placeholder="e.g. 2010"
-                min="1990"
-                max="2030"
-                value={foundedYear}
-                onChange={(e) => setFoundedYear(e.target.value === "" ? "" : Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
-              />
-            </div>
           </div>
         </div>
 
-        {/* Description & Verification */}
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300">Description</label>
-            <textarea
-              rows={4}
-              placeholder="Brief overview of the startup, mission, and products..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950/60 p-3 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
-            />
-          </div>
-
-          <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/40 flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold text-white block">Verified Bengaluru Startup</span>
-              <span className="text-[11px] text-slate-400">
-                Marking this company verified enables display with the green verification badge on public views.
-              </span>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isVerified}
-                onChange={(e) => setIsVerified(e.target.checked)}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-            </label>
-          </div>
+        {/* Section 3: Description */}
+        <div className="space-y-1.5 text-xs">
+          <label className="font-semibold text-[#0b132b]">Startup Dossier Description</label>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={4}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs text-[#0b132b] focus:bg-white focus:border-[#2832b1] focus:outline-none"
+          />
         </div>
 
-        {/* Buttons */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
-          <Link href="/admin/dashboard/companies">
-            <Button variant="ghost" size="sm">
-              Cancel
-            </Button>
-          </Link>
-          <Button
-            type="submit"
-            variant="primary"
-            size="sm"
-            loading={saving}
-            icon={<Save className="h-4 w-4" />}
+        {/* Verification Checkbox */}
+        <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between">
+          <div>
+            <div className="text-xs font-semibold text-[#0b132b]">Verified Corporate Entity</div>
+            <div className="text-[11px] text-[#5a6a85]">
+              When enabled, this startup is visible on the interactive public map and job search filters.
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={isVerified}
+            onChange={(e) => setIsVerified(e.target.checked)}
+            className="w-4 h-4 rounded text-[#2832b1] focus:ring-[#2832b1] cursor-pointer"
+          />
+        </div>
+
+        {/* Submit Actions */}
+        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+          <Link
+            href="/admin/dashboard/companies"
+            className="px-4 py-2 text-xs font-semibold text-[#5a6a85] hover:text-[#0b132b] rounded-xl hover:bg-slate-100 transition"
           >
-            Save Changes
-          </Button>
+            Cancel
+          </Link>
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-5 py-2.5 bg-[#2832b1] hover:bg-[#1b2282] text-white text-xs font-semibold rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? "Saving Changes..." : "Save Company Record"}</span>
+          </button>
         </div>
       </form>
 
-      {/* Associated Offices Section */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 space-y-4 shadow-xl">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <MapPin className="h-4 w-4 text-indigo-400" />
-            <h3 className="text-sm font-bold text-white">Associated Bengaluru Offices</h3>
-            <Badge variant="secondary" size="sm">
-              {companyData?.offices?.length || 0}
-            </Badge>
-          </div>
-          <Link href="/admin/dashboard/offices">
-            <Button variant="secondary" size="sm" icon={<Plus className="h-3.5 w-3.5" />}>
-              Manage Offices
-            </Button>
-          </Link>
-        </div>
-
-        {companyData?.offices && companyData.offices.length > 0 ? (
-          <div className="divide-y divide-slate-800 rounded-xl border border-slate-800 overflow-hidden bg-slate-950/40">
-            {companyData.offices.map((off) => (
-              <div key={off.id} className="p-3.5 flex items-center justify-between hover:bg-slate-800/40 transition">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-white text-xs">{off.name || off.locality || "Office"}</span>
+      {/* Linked Offices & Jobs Sections */}
+      {companyData && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+          {/* Linked Offices */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+              <div className="flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-[#e17942]" />
+                <h3 className="text-xs font-bold text-[#0b132b] font-mono uppercase tracking-wider">
+                  Associated Premises ({companyData.offices?.length || 0})
+                </h3>
+              </div>
+              <Link
+                href="/admin/dashboard/offices"
+                className="text-[11px] font-semibold text-[#2832b1] hover:underline"
+              >
+                + Add Office
+              </Link>
+            </div>
+            {companyData.offices && companyData.offices.length > 0 ? (
+              <div className="space-y-2 text-xs">
+                {companyData.offices.map((off) => (
+                  <div key={off.id} className="p-2.5 rounded-xl border border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                    <div>
+                      <span className="font-semibold text-[#0b132b]">{off.name || `${companyData.name} Office`}</span>
+                      <div className="text-[11px] text-slate-500 font-mono mt-0.5">{off.locality}, {off.city}</div>
+                    </div>
                     {off.is_headquarters && (
-                      <Badge variant="indigo" size="sm">
+                      <span className="text-[9px] font-mono text-[#2832b1] bg-[#eef1ff] px-2 py-0.5 rounded font-bold">
                         HQ
-                      </Badge>
+                      </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-400">
-                    {off.address || off.locality}, {off.city} {off.postal_code ? `- ${off.postal_code}` : ""}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <span className="text-[11px] font-mono text-slate-400">
-                    {off.latitude ? `${off.latitude.toFixed(4)}, ${off.longitude?.toFixed(4)}` : "No coords"}
-                  </span>
-                </div>
+                ))}
               </div>
-            ))}
+            ) : (
+              <p className="text-xs text-slate-400 italic">No premises registered for this startup.</p>
+            )}
           </div>
-        ) : (
-          <p className="text-xs text-slate-500 italic py-2">
-            No offices registered yet. Add an office location to show this startup on the Bengaluru map.
-          </p>
-        )}
-      </div>
 
-      {/* Associated Jobs Section */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 space-y-4 shadow-xl">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Briefcase className="h-4 w-4 text-indigo-400" />
-            <h3 className="text-sm font-bold text-white">Associated Job Vacancies</h3>
-            <Badge variant="secondary" size="sm">
-              {companyData?.jobs?.length || 0}
-            </Badge>
-          </div>
-          <Link href="/admin/dashboard/jobs/new">
-            <Button variant="primary" size="sm" icon={<Plus className="h-3.5 w-3.5" />}>
-              Post New Job
-            </Button>
-          </Link>
-        </div>
-
-        {companyData?.jobs && companyData.jobs.length > 0 ? (
-          <div className="divide-y divide-slate-800 rounded-xl border border-slate-800 overflow-hidden bg-slate-950/40">
-            {companyData.jobs.map((job) => (
-              <div key={job.id} className="p-3.5 flex items-center justify-between hover:bg-slate-800/40 transition">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-white text-xs">{job.title}</span>
-                    <Badge variant={job.status === "active" ? "success" : "secondary"} size="sm">
-                      {job.status}
-                    </Badge>
+          {/* Linked Jobs */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+              <div className="flex items-center gap-2">
+                <Briefcase className="w-4 h-4 text-[#2832b1]" />
+                <h3 className="text-xs font-bold text-[#0b132b] font-mono uppercase tracking-wider">
+                  Active Vacancies ({companyData.jobs?.length || 0})
+                </h3>
+              </div>
+              <Link
+                href="/admin/dashboard/jobs/new"
+                className="text-[11px] font-semibold text-[#2832b1] hover:underline"
+              >
+                + Post Job
+              </Link>
+            </div>
+            {companyData.jobs && companyData.jobs.length > 0 ? (
+              <div className="space-y-2 text-xs">
+                {companyData.jobs.map((j) => (
+                  <div key={j.id} className="p-2.5 rounded-xl border border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                    <div>
+                      <span className="font-semibold text-[#0b132b]">{j.title}</span>
+                      <div className="text-[11px] text-slate-500 font-mono mt-0.5">{j.employment_type} · {j.status}</div>
+                    </div>
+                    <Link
+                      href={`/admin/dashboard/jobs/${j.id}/edit`}
+                      className="text-xs font-semibold text-[#2832b1] hover:underline"
+                    >
+                      Edit →
+                    </Link>
                   </div>
-                  <p className="text-[11px] text-slate-400">
-                    {job.work_mode || job.employment_type} • {job.vacancies || 1}{" "}
-                    {job.vacancies === 1 ? "vacancy" : "vacancies"}
-                  </p>
-                </div>
-                <Link
-                  href={`/admin/dashboard/jobs/${job.id}/edit`}
-                  className="text-xs text-indigo-400 hover:text-indigo-300 hover:underline inline-flex items-center gap-1 transition"
-                >
-                  <span>Edit</span>
-                  <ExternalLink className="h-3 w-3" />
-                </Link>
+                ))}
               </div>
-            ))}
+            ) : (
+              <p className="text-xs text-slate-400 italic">No vacancies posted for this startup.</p>
+            )}
           </div>
-        ) : (
-          <p className="text-xs text-slate-500 italic py-2">
-            No active job openings currently listed for this company.
-          </p>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
